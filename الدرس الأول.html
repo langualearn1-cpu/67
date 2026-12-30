@@ -1,0 +1,4196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>كتاب تمارين الطبيعة التفاعلي — Interactive Flipbook</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cairo (Arabic) & Nunito (English) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            ar: ['Cairo', 'sans-serif'],
+            en: ['Nunito', 'sans-serif'],
+          },
+          colors: {
+            bookCover: '#0f5e53',
+            bookEdge: '#0a433b',
+            pageBg: '#fbfdfb',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* =====================================================================
+       Base Typography, Background & Scrollbar
+    ===================================================================== */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: radial-gradient(circle at top right, #e6fbf4 0%, #f3fdf9 45%, #eef9f6 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-en {
+      font-family: 'Nunito', sans-serif;
+    }
+
+    /* =====================================================================
+       Flipbook 3D Container, Cover, Spiral Rings & Page Flip Animations
+    ===================================================================== */
+    .book-stage {
+      perspective: 2200px;
+    }
+
+    .book-cover {
+      background: linear-gradient(145deg, #126d60 0%, #0d5248 55%, #093d36 100%);
+      box-shadow:
+        0 22px 45px -14px rgba(8, 63, 55, 0.35),
+        0 8px 18px -6px rgba(8, 63, 55, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      position: relative;
+    }
+
+    .book-paper {
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdfc 100%);
+      box-shadow:
+        0 6px 20px rgba(15, 23, 42, 0.12),
+        inset -10px 0 18px -12px rgba(15, 23, 42, 0.14);
+      position: relative;
+      transform-style: preserve-3d;
+    }
+
+    /* Decorative Stacked Paper Edges */
+    .book-paper::before {
+      content: '';
+      position: absolute;
+      inset: 6px -4px -5px 6px;
+      background: #e9f2ef;
+      border-radius: 1.25rem;
+      z-index: -1;
+      border: 1px solid #d5e5df;
+    }
+
+    /* Spiral Metal Rings along Right Spine */
+    .spiral-spine {
+      position: absolute;
+      top: 42px;
+      bottom: 42px;
+      right: -13px;
+      width: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .spiral-ring {
+      height: 12px;
+      width: 28px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #f8fafc 0%, #94a3b8 42%, #475569 75%, #cbd5e1 100%);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.85);
+      position: relative;
+    }
+
+    .spiral-ring::before {
+      content: '';
+      position: absolute;
+      left: -3px;
+      top: 1px;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: #0f4c43;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+      z-index: -1;
+    }
+
+    /* Red Ribbon Bookmark */
+    .ribbon-bookmark {
+      position: absolute;
+      top: -6px;
+      left: 26px;
+      width: 22px;
+      height: 44px;
+      background: linear-gradient(180deg, #f43f5e 0%, #e11d48 80%, #be123c 100%);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+      box-shadow: 0 4px 10px rgba(225, 29, 72, 0.35);
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    /* Interactive Curled Page Corners */
+    .page-corner-btn {
+      position: absolute;
+      bottom: 0;
+      width: 44px;
+      height: 44px;
+      z-index: 25;
+      cursor: pointer;
+      transition: transform 0.25s ease, filter 0.25s ease;
+    }
+
+    .page-corner-left {
+      left: 0;
+      border-bottom-left-radius: 1.15rem;
+      background: linear-gradient(45deg, #0d9488 0%, #14b8a6 46%, #e2f5f1 50%, #ffffff 54%, transparent 56%);
+    }
+
+    .page-corner-right {
+      right: 0;
+      border-bottom-right-radius: 1.15rem;
+      background: linear-gradient(315deg, #0d9488 0%, #14b8a6 46%, #e2f5f1 50%, #ffffff 54%, transparent 56%);
+    }
+
+    .page-corner-btn:hover:not(:disabled) {
+      transform: scale(1.12);
+      filter: drop-shadow(0 3px 6px rgba(13, 148, 136, 0.35));
+    }
+
+    .page-corner-btn:disabled {
+      opacity: 0.22;
+      cursor: not-allowed;
+    }
+
+    /* 3D Page Flip Keyframes */
+    @keyframes flipInNext {
+      0% {
+        opacity: 0.18;
+        transform: rotateY(-58deg) scale(0.96);
+        transform-origin: right center;
+      }
+      55% {
+        opacity: 0.92;
+        transform: rotateY(4deg) scale(1.005);
+        transform-origin: right center;
+      }
+      100% {
+        opacity: 1;
+        transform: rotateY(0deg) scale(1);
+        transform-origin: right center;
+      }
+    }
+
+    @keyframes flipInPrev {
+      0% {
+        opacity: 0.18;
+        transform: rotateY(58deg) scale(0.96);
+        transform-origin: right center;
+      }
+      55% {
+        opacity: 0.92;
+        transform: rotateY(-4deg) scale(1.005);
+        transform-origin: right center;
+      }
+      100% {
+        opacity: 1;
+        transform: rotateY(0deg) scale(1);
+        transform-origin: right center;
+      }
+    }
+
+    .anim-flip-next {
+      animation: flipInNext 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .anim-flip-prev {
+      animation: flipInPrev 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* =====================================================================
+       Folder Tabs Above Book Cover
+    ===================================================================== */
+    .folder-tab {
+      position: relative;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      border-bottom: none;
+    }
+
+    .folder-tab-active {
+      background: linear-gradient(180deg, #137264 0%, #0f5e53 100%) !important;
+      color: #ffffff !important;
+      transform: translateY(2px);
+      z-index: 20;
+      box-shadow: 0 -4px 14px rgba(15, 94, 83, 0.22);
+    }
+
+    .folder-tab-inactive {
+      background: #ffffff;
+      color: #334155;
+      border: 1.5px solid #e2e8f0;
+      border-bottom: none;
+    }
+
+    .folder-tab-inactive:hover {
+      transform: translateY(-2px);
+      background: #f8fafc;
+    }
+
+    /* =====================================================================
+       Nature Artwork Card Polish & Animations
+    ===================================================================== */
+    .nature-art-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .zoom-badge-btn {
+      transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .nature-art-card:hover .zoom-badge-btn {
+      transform: scale(1.1);
+    }
+
+    .gold-num-badge {
+      background: linear-gradient(145deg, #148073 0%, #0c584f 100%);
+      border: 2px solid #f7e3a1;
+      color: #fff8dc;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.35);
+    }
+
+    /* Subtle Artwork Micro-Animations */
+    @keyframes earthFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .anim-earth-float {
+      animation: earthFloat 3.6s ease-in-out infinite;
+    }
+
+    @keyframes earthBlink {
+      0%, 91%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.08); }
+    }
+    .anim-earth-blink {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: earthBlink 4.6s ease-in-out infinite;
+    }
+
+    @keyframes starTwinkle {
+      0%, 100% { opacity: 0.45; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+    .anim-twinkle {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: starTwinkle 2.4s ease-in-out infinite;
+    }
+    .anim-twinkle-slow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: starTwinkle 3.5s ease-in-out infinite 0.9s;
+    }
+
+    @keyframes shootStar {
+      0%, 72% { opacity: 0; transform: translate(0, 0); }
+      78% { opacity: 1; }
+      92% { opacity: 0; transform: translate(-45px, 24px); }
+      100% { opacity: 0; transform: translate(-45px, 24px); }
+    }
+    .anim-shoot {
+      animation: shootStar 5.5s ease-out infinite;
+    }
+
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.65; }
+      50% { opacity: 1; }
+    }
+    .anim-lantern-glow {
+      animation: glowPulse 2.6s ease-in-out infinite;
+    }
+
+    @keyframes waterFlow {
+      0% { stroke-dashoffset: 0; }
+      100% { stroke-dashoffset: -28; }
+    }
+    .anim-waterfall {
+      stroke-dasharray: 8 6;
+      animation: waterFlow 1.2s linear infinite;
+    }
+
+    @keyframes flutter {
+      0%, 100% { transform: translate(0, 0) rotate(-3deg); }
+      50% { transform: translate(3px, -4px) rotate(5deg); }
+    }
+    .anim-butterfly {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: flutter 2.8s ease-in-out infinite;
+    }
+
+    /* Word Pill & Slot Drag States */
+    .drag-over-slot {
+      border-color: #0d9488 !important;
+      background-color: #f0fdfa !important;
+      transform: scale(1.03);
+      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.22);
+    }
+
+    .selected-chip {
+      transform: translateY(-2px) scale(1.05);
+      box-shadow: 0 0 0 3px #14b8a6, 0 8px 16px -4px rgba(13, 148, 136, 0.35) !important;
+    }
+
+    /* Page 3 Connector Dots */
+    .match-dot {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+      touch-action: none;
+    }
+    .match-dot:hover,
+    .match-dot.dot-active {
+      transform: scale(1.28);
+      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.28);
+    }
+
+    /* Bottom Score Dashboard Gradient */
+    .score-banner {
+      background: linear-gradient(115deg, #0b7b72 0%, #0e7490 48%, #4355b9 100%);
+      box-shadow: 0 18px 38px -12px rgba(14, 116, 144, 0.42);
+    }
+
+    /* Toast Notification */
+    @keyframes toastPop {
+      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.95); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-visible {
+      animation: toastPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Smooth Arabic Translation Reveal Animation */
+    @keyframes arReveal {
+      0% { opacity: 0; transform: translateY(-4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .ar-reveal {
+      animation: arReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* =====================================================================
+       Innovative Bottom Objectives Moving Ribbon (Marquee)
+    ===================================================================== */
+    @keyframes ribbonGlowFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .objectives-ribbon-shell {
+      background: linear-gradient(120deg, #be185d, #ec4899, #8b5cf6, #0d9488, #ec4899);
+      background-size: 300% 300%;
+      animation: ribbonGlowFlow 9s ease infinite;
+      box-shadow: 0 18px 38px -14px rgba(219, 39, 119, 0.38);
+    }
+
+    .objectives-marquee-viewport {
+      position: relative;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
+    }
+
+    @keyframes objectivesScroll {
+      0% { transform: translateX(-50%); }
+      100% { transform: translateX(0%); }
+    }
+
+    .objectives-marquee-track {
+      display: flex;
+      width: max-content;
+      animation: objectivesScroll 34s linear infinite;
+      will-change: transform;
+    }
+
+    .objectives-marquee-viewport:hover .objectives-marquee-track,
+    .objectives-marquee-track.is-paused {
+      animation-play-state: paused;
+    }
+
+    @keyframes badgePulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(236, 72, 153, 0); }
+    }
+
+    .objective-pulse {
+      animation: badgePulseRing 2.2s ease-in-out infinite;
+    }
+
+    /* Classic Pink Objective Card Style (for Expanded View) */
+    .pink-objective-card {
+      background: linear-gradient(180deg, #fdf2f8 0%, #fce7f3 100%);
+      border: 2.5px solid #db2777;
+      box-shadow: 0 8px 20px -8px rgba(219, 39, 119, 0.28);
+    }
+
+    .pink-objective-pill {
+      background: #ffffff;
+      border: 2px solid #f472b6;
+      color: #be185d;
+      box-shadow: 0 4px 12px rgba(219, 39, 119, 0.2);
+    }
+  </style>
+</head>
+<body class="py-3 px-2 sm:py-5 sm:px-4 md:px-6 select-none">
+
+  <div class="max-w-5xl mx-auto flex flex-col gap-4">
+
+    <!-- =====================================================================
+         1. TOP HEADER DASHBOARD CARD
+    ===================================================================== -->
+    <header class="bg-white/95 backdrop-blur rounded-3xl border border-emerald-100 shadow-lg shadow-emerald-900/5 p-4 sm:p-5 flex flex-col gap-3.5">
+
+      <!-- Top Row: Title + Metric Badges -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5">
+
+        <!-- Title Block (Right in RTL) -->
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white font-en font-black text-2xl flex items-center justify-center shadow-md shadow-rose-500/30 shrink-0">
+            3
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-2xl font-black text-slate-800 leading-tight">
+                كتاب تمارين الطبيعة التفاعلي
+              </h1>
+              <span class="font-en text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                Interactive Flipbook
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">
+              4 صفحات تفاعلية ممتعة بنظام قلب الصفحات — اقلب بين التمارين واجمع 36 درجة كاملة ✨
+            </p>
+          </div>
+        </div>
+
+        <!-- Metric Badges (Left in RTL) -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-2.5 shrink-0">
+          <!-- Current Page Progress -->
+          <div class="rounded-2xl bg-emerald-50/90 border border-emerald-200 px-3 py-2 flex flex-col items-center justify-center min-w-[82px]">
+            <span class="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+              <span>🌿</span>
+              <span>الإنجاز</span>
+            </span>
+            <span id="headerProgressVal" dir="ltr" class="font-en font-black text-sm sm:text-base text-emerald-800 mt-0.5">
+              0 / 12
+            </span>
+          </div>
+
+          <!-- Points -->
+          <div class="rounded-2xl bg-amber-50/90 border border-amber-200 px-3 py-2 flex flex-col items-center justify-center min-w-[82px]">
+            <span class="text-[11px] font-bold text-amber-700 flex items-center gap-1">
+              <span>⭐</span>
+              <span>النقاط</span>
+            </span>
+            <span id="headerPointsVal" dir="ltr" class="font-en font-black text-sm sm:text-base text-amber-700 mt-0.5">
+              0
+            </span>
+          </div>
+
+          <!-- Timer -->
+          <div class="rounded-2xl bg-sky-50/90 border border-sky-200 px-3 py-2 flex flex-col items-center justify-center min-w-[82px]">
+            <span class="text-[11px] font-bold text-sky-700 flex items-center gap-1">
+              <span>⏱️</span>
+              <span>الوقت</span>
+            </span>
+            <span id="headerTimerVal" dir="ltr" class="font-en font-black text-sm sm:text-base text-sky-800 mt-0.5">
+              00:00
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thin Overall Progress Bar -->
+      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
+        <div id="topProgressBar" class="h-full w-0 bg-gradient-to-l from-teal-500 via-emerald-500 to-cyan-500 rounded-full transition-all duration-500"></div>
+      </div>
+
+      <!-- Mode & Utility Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-0.5">
+        <!-- Segmented Check Mode Switch -->
+        <div class="inline-flex items-center p-1 rounded-2xl bg-slate-100 border border-slate-200">
+          <button
+            id="btnModeInstant"
+            type="button"
+            onclick="setCheckMode('instant')"
+            class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 bg-white text-teal-700 shadow-sm"
+          >
+            <span>✨</span>
+            <span>تحقق فوري</span>
+          </button>
+          <button
+            id="btnModeExam"
+            type="button"
+            onclick="setCheckMode('exam')"
+            class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-800"
+          >
+            <span>📝</span>
+            <span>وضع الاختبار</span>
+          </button>
+        </div>
+
+        <!-- Exam Grade Action (Visible only in Exam Mode) -->
+        <button
+          id="btnGradeExam"
+          type="button"
+          onclick="gradeExamNow()"
+          class="hidden px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 hover:brightness-105 active:scale-95 transition-all flex items-center gap-1.5"
+        >
+          <span>✅</span>
+          <span>تصحيح الاختبار</span>
+        </button>
+
+        <span class="hidden sm:inline-block h-6 w-px bg-slate-200"></span>
+
+        <!-- Sound Toggle -->
+        <button
+          id="btnSoundToggle"
+          type="button"
+          onclick="toggleSound()"
+          class="px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-extrabold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 active:scale-95 transition-all flex items-center gap-1.5"
+        >
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">الصوت</span>
+        </button>
+
+        <!-- Luxurious Female Voice Picker -->
+        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-gradient-to-l from-amber-50 to-yellow-50/80 border border-amber-300/80 shadow-sm">
+          <span class="text-sm" aria-hidden="true">👑</span>
+          <select
+            id="voicePicker"
+            onchange="onVoiceSelectionChange(this.value)"
+            aria-label="اختيار صوت المتحدثة الفخم"
+            title="اختيار صوت المتحدثة الإنجليزية الفخم"
+            class="bg-transparent text-xs sm:text-sm font-extrabold text-amber-900 outline-none cursor-pointer max-w-[165px] sm:max-w-[205px] truncate"
+          >
+            <option value="auto">صوت فخم تلقائي (متحدثة)</option>
+          </select>
+        </div>
+
+        <!-- Reset Book -->
+        <button
+          type="button"
+          onclick="openResetModal()"
+          class="px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25 hover:brightness-105 active:scale-95 transition-all flex items-center gap-1.5"
+        >
+          <span>🔄</span>
+          <span>إعادة</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         2. INTERACTIVE FLIPBOOK SECTION (TABS + BOOK COVER + 4 PAGES)
+    ===================================================================== -->
+    <section class="book-stage flex flex-col">
+
+      <!-- 4 Folder Tabs -->
+      <nav class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 px-3 sm:px-6 z-10" aria-label="تبويبات صفحات الكتاب">
+        <button
+          id="tab-btn-1"
+          type="button"
+          onclick="goToPage(1)"
+          class="folder-tab folder-tab-active rounded-t-2xl px-3 py-2.5 flex items-center justify-between gap-2 border-t-4 border-t-emerald-400"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base sm:text-lg shrink-0">🖼️</span>
+            <div class="text-right min-w-0">
+              <div class="text-[10px] sm:text-[11px] font-bold opacity-85 leading-none">صفحة 1</div>
+              <div class="text-xs sm:text-sm font-black truncate mt-0.5">اسحب الكلمة</div>
+            </div>
+          </div>
+          <span id="tab-badge-1" dir="ltr" class="font-en text-[11px] font-black px-2 py-0.5 rounded-full bg-white/20 shrink-0">0/12</span>
+        </button>
+
+        <button
+          id="tab-btn-2"
+          type="button"
+          onclick="goToPage(2)"
+          class="folder-tab folder-tab-inactive rounded-t-2xl px-3 py-2.5 flex items-center justify-between gap-2 border-t-4 border-t-amber-400"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base sm:text-lg shrink-0">🎯</span>
+            <div class="text-right min-w-0">
+              <div class="text-[10px] sm:text-[11px] font-bold opacity-75 leading-none">صفحة 2</div>
+              <div class="text-xs sm:text-sm font-black truncate mt-0.5">اختر الإجابة</div>
+            </div>
+          </div>
+          <span id="tab-badge-2" dir="ltr" class="font-en text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">0/6</span>
+        </button>
+
+        <button
+          id="tab-btn-3"
+          type="button"
+          onclick="goToPage(3)"
+          class="folder-tab folder-tab-inactive rounded-t-2xl px-3 py-2.5 flex items-center justify-between gap-2 border-t-4 border-t-indigo-400"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base sm:text-lg shrink-0">🔗</span>
+            <div class="text-right min-w-0">
+              <div class="text-[10px] sm:text-[11px] font-bold opacity-75 leading-none">صفحة 3</div>
+              <div class="text-xs sm:text-sm font-black truncate mt-0.5">صل بالتعريف</div>
+            </div>
+          </div>
+          <span id="tab-badge-3" dir="ltr" class="font-en text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">0/6</span>
+        </button>
+
+        <button
+          id="tab-btn-4"
+          type="button"
+          onclick="goToPage(4)"
+          class="folder-tab folder-tab-inactive rounded-t-2xl px-3 py-2.5 flex items-center justify-between gap-2 border-t-4 border-t-pink-400"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base sm:text-lg shrink-0">🔤</span>
+            <div class="text-right min-w-0">
+              <div class="text-[10px] sm:text-[11px] font-bold opacity-75 leading-none">صفحة 4</div>
+              <div class="text-xs sm:text-sm font-black truncate mt-0.5">الحرف الناقص</div>
+            </div>
+          </div>
+          <span id="tab-badge-4" dir="ltr" class="font-en text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">0/12</span>
+        </button>
+      </nav>
+
+      <!-- Dark Green Book Cover Frame -->
+      <div class="book-cover rounded-3xl p-2.5 sm:p-4">
+
+        <!-- Inner White Book Page -->
+        <div id="bookPaper" class="book-paper rounded-2xl px-3.5 py-5 sm:px-7 sm:py-6 min-h-[600px] flex flex-col justify-between">
+
+          <!-- Red Ribbon Bookmark -->
+          <div class="ribbon-bookmark" aria-hidden="true"></div>
+
+          <!-- Right Spine Spiral Rings -->
+          <div class="spiral-spine hidden sm:flex" aria-hidden="true">
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+            <div class="spiral-ring"></div>
+          </div>
+
+          <!-- ============================================================
+               PAGE 1: DRAG & MATCH WORD UNDER IMAGE (12 ITEMS)
+          ============================================================ -->
+          <div id="page-1" class="book-page-panel flex flex-col gap-4">
+            <!-- Page Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-teal-200 pb-3 pl-8 sm:pl-10">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-gradient-to-l from-teal-600 to-emerald-500 text-white text-xs font-extrabold shadow-sm">
+                  📖 صفحة 1 من 4
+                </span>
+                <h2 class="text-sm sm:text-lg font-black text-slate-800">
+                  ضع الكلمة تحت الصورة المناسبة
+                </h2>
+              </div>
+              <span class="font-en text-xs sm:text-sm font-extrabold px-3.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                Look and Match
+              </span>
+            </div>
+
+            <!-- Word Bank -->
+            <div class="rounded-2xl bg-gradient-to-b from-teal-50/70 to-white border border-teal-200/80 p-3 sm:p-4 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700">
+                  <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+                  <span>بنك الكلمات</span>
+                  <span class="text-slate-500 font-semibold text-xs">
+                    (اسحب الكلمة وأفلتها تحت الصورة، أو انقر عليها ثم انقر على الخانة)
+                  </span>
+                </div>
+                <span id="p1RemainingBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-teal-100 text-teal-800">
+                  المتبقي: 12
+                </span>
+              </div>
+              <div id="p1WordBank" dir="ltr" class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5"></div>
+            </div>
+
+            <!-- 12 Cards Grid (LTR so Card #1 is on the LEFT) -->
+            <div id="p1CardsGrid" dir="ltr" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4"></div>
+          </div>
+
+          <!-- ============================================================
+               PAGE 2: CHOOSE THE CORRECT ANSWER (6 SENTENCES)
+          ============================================================ -->
+          <div id="page-2" class="book-page-panel hidden flex-col gap-4">
+            <!-- Page Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-teal-200 pb-3 pl-8 sm:pl-10">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-gradient-to-l from-teal-600 to-emerald-500 text-white text-xs font-extrabold shadow-sm">
+                  📖 صفحة 2 من 4
+                </span>
+                <h2 class="text-sm sm:text-lg font-black text-slate-800">
+                  اختر الإجابة الصحيحة لإكمال كل جملة
+                </h2>
+              </div>
+              <span class="font-en text-xs sm:text-sm font-extrabold px-3.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                Choose the Correct Answer
+              </span>
+            </div>
+
+            <!-- Instructions Strip -->
+            <div class="rounded-2xl bg-amber-50/90 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-amber-400 text-white flex items-center justify-center text-lg shadow-sm shrink-0">🎯</span>
+                <div>
+                  <div class="text-sm font-black text-slate-800">اختر الإجابة الصحيحة لإكمال كل جملة</div>
+                  <div class="text-xs font-semibold text-slate-600">اقرأ الجملة واستمع للنطق ثم انقر على الكلمة الصحيحة من الخيارين</div>
+                </div>
+              </div>
+              <span id="p2StatusPill" dir="ltr" class="font-en text-xs font-extrabold px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                0 / 6 مكتمل
+              </span>
+            </div>
+
+            <!-- 6 Question Cards Grid (LTR so Card #1 is on the LEFT) -->
+            <div id="p2QuestionsGrid" dir="ltr" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"></div>
+          </div>
+
+          <!-- ============================================================
+               PAGE 3: MATCH WORD TO DESCRIPTION (6 PAIRS)
+          ============================================================ -->
+          <div id="page-3" class="book-page-panel hidden flex-col gap-4">
+            <!-- Page Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-teal-200 pb-3 pl-8 sm:pl-10">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-gradient-to-l from-teal-600 to-emerald-500 text-white text-xs font-extrabold shadow-sm">
+                  📖 صفحة 3 من 4
+                </span>
+                <h2 class="text-sm sm:text-lg font-black text-slate-800">
+                  صل كل كلمة بالتعريف المناسب لها
+                </h2>
+              </div>
+              <span class="font-en text-xs sm:text-sm font-extrabold px-3.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                Match Word to Description
+              </span>
+            </div>
+
+            <!-- Instructions Strip -->
+            <div class="rounded-2xl bg-indigo-50/80 border border-indigo-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center text-lg shadow-sm shrink-0">🔗</span>
+                <div>
+                  <div class="text-sm font-black text-slate-800">صل كل كلمة بالتعريف المناسب لها</div>
+                  <div class="text-xs font-semibold text-slate-600">اسحب خطاً من نقطة الكلمة إلى نقطة التعريف، أو انقر على الكلمة ثم انقر على التعريف</div>
+                </div>
+              </div>
+              <span id="p3StatusPill" dir="ltr" class="font-en text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                0 / 6 موصول
+              </span>
+            </div>
+
+            <!-- Matching Arena (LTR: Words on LEFT, Descriptions on RIGHT) -->
+            <div id="p3MatchArena" dir="ltr" class="relative rounded-2xl bg-slate-50/80 border border-slate-200/80 p-3 sm:p-5 overflow-hidden">
+              <!-- Column Headers -->
+              <div class="grid grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] gap-6 sm:gap-10 md:gap-14 mb-3 relative z-10">
+                <div class="flex justify-center">
+                  <span class="px-4 py-1.5 rounded-full bg-white border border-teal-200 text-teal-700 text-sm sm:text-base font-extrabold shadow-sm">
+                    ✨ Words · الكلمات
+                  </span>
+                </div>
+                <div class="flex justify-center">
+                  <span class="px-4 py-1.5 rounded-full bg-white border border-indigo-200 text-indigo-700 text-sm sm:text-base font-extrabold shadow-sm">
+                    📘 Descriptions · التعريفات
+                  </span>
+                </div>
+              </div>
+
+              <!-- SVG Lines Layer -->
+              <svg id="p3LinesSvg" class="absolute inset-0 w-full h-full pointer-events-none z-10" aria-hidden="true"></svg>
+
+              <!-- Two Columns -->
+              <div class="grid grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] gap-6 sm:gap-10 md:gap-14 relative z-20">
+                <div id="p3WordsCol" class="flex flex-col gap-3"></div>
+                <div id="p3DescsCol" class="flex flex-col gap-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               PAGE 4: WRITE THE MISSING LETTER (12 WORDS)
+          ============================================================ -->
+          <div id="page-4" class="book-page-panel hidden flex-col gap-4">
+            <!-- Page Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-teal-200 pb-3 pl-8 sm:pl-10">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-gradient-to-l from-teal-600 to-emerald-500 text-white text-xs font-extrabold shadow-sm">
+                  📖 صفحة 4 من 4
+                </span>
+                <h2 class="text-sm sm:text-lg font-black text-slate-800">
+                  أكمل الحرف الناقص في كل كلمة
+                </h2>
+              </div>
+              <span class="font-en text-xs sm:text-sm font-extrabold px-3.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                Write the Missing Letter
+              </span>
+            </div>
+
+            <!-- Magnetic Letter Bank -->
+            <div class="rounded-2xl bg-gradient-to-b from-pink-50/80 to-white border border-pink-200 p-3.5 sm:p-4 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-xl bg-pink-500 text-white flex items-center justify-center text-sm shadow-sm shrink-0">🔤</span>
+                  <div>
+                    <div class="text-sm font-black text-slate-800">أكمل الحرف الناقص في كل كلمة</div>
+                    <div class="text-xs font-semibold text-slate-600">اسحب الحرف المغناطيسي وأفلته في الفراغ، أو انقر عليه، أو اكتبه بلوحة المفاتيح</div>
+                  </div>
+                </div>
+                <span id="p4RemainingBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-pink-100 text-pink-700">
+                  المتبقي: 12
+                </span>
+              </div>
+              <div id="p4LetterBank" dir="ltr" class="flex flex-wrap items-center justify-center gap-2"></div>
+            </div>
+
+            <!-- 12 Missing-Letter Cards Grid (LTR so Card #1 is on the LEFT) -->
+            <div id="p4CardsGrid" dir="ltr" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- ============================================================
+               FLIPBOOK BOTTOM NAVIGATION BAR (INSIDE PAGE)
+          ============================================================ -->
+          <div class="mt-6 pt-4 border-t border-slate-100">
+            <div class="rounded-2xl bg-teal-50/70 border border-teal-100 px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+
+              <!-- Previous Page Button (Right in RTL) -->
+              <button
+                id="btnPrevPage"
+                type="button"
+                onclick="prevPage()"
+                class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-extrabold text-xs sm:text-sm hover:bg-slate-50 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-sm"
+              >
+                <span>→</span>
+                <span>الصفحة السابقة</span>
+              </button>
+
+              <!-- Page Indicators -->
+              <div class="flex flex-col items-center gap-1">
+                <div class="flex items-center gap-1.5" dir="rtl">
+                  <button type="button" onclick="goToPage(1)" id="dot-page-1" class="w-8 h-8 rounded-lg font-en font-black text-xs bg-teal-600 text-white shadow-sm transition-all">1</button>
+                  <button type="button" onclick="goToPage(2)" id="dot-page-2" class="w-8 h-8 rounded-lg font-en font-black text-xs bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 transition-all">2</button>
+                  <button type="button" onclick="goToPage(3)" id="dot-page-3" class="w-8 h-8 rounded-lg font-en font-black text-xs bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 transition-all">3</button>
+                  <button type="button" onclick="goToPage(4)" id="dot-page-4" class="w-8 h-8 rounded-lg font-en font-black text-xs bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 transition-all">4</button>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-500 text-center">
+                  اضغط الزاوية السفلية أو أسهم لوحة المفاتيح لقلب الصفحة 📖
+                </span>
+              </div>
+
+              <!-- Next Page Button (Left in RTL) -->
+              <button
+                id="btnNextPage"
+                type="button"
+                onclick="nextPage()"
+                class="px-4 py-2 rounded-xl bg-gradient-to-l from-teal-600 to-emerald-500 text-white font-extrabold text-xs sm:text-sm hover:brightness-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-md shadow-teal-600/25"
+              >
+                <span>اقلب للصفحة التالية</span>
+                <span>←</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Curled Bottom Corners for Quick Page Flip -->
+          <button
+            id="cornerNextBtn"
+            type="button"
+            onclick="nextPage()"
+            title="اقلب للصفحة التالية"
+            aria-label="اقلب للصفحة التالية"
+            class="page-corner-btn page-corner-left"
+          ></button>
+          <button
+            id="cornerPrevBtn"
+            type="button"
+            onclick="prevPage()"
+            title="الصفحة السابقة"
+            aria-label="الصفحة السابقة"
+            class="page-corner-btn page-corner-right"
+          ></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         3. BOTTOM EXAM SCORE DASHBOARD BANNER
+    ===================================================================== -->
+    <footer class="score-banner rounded-3xl p-4 sm:p-5 text-white flex flex-col md:flex-row items-center justify-between gap-4">
+
+      <!-- Right Side (in RTL): Circular Ring + Title + Per-Page Pills -->
+      <div class="flex items-center gap-4 w-full md:w-auto justify-center md:justify-start">
+        <!-- Circular SVG Progress Ring -->
+        <div class="relative w-20 h-20 shrink-0">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="33" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.22)" stroke-width="7"></circle>
+            <circle
+              id="scoreRingArc"
+              cx="40"
+              cy="40"
+              r="33"
+              fill="none"
+              stroke="#5eead4"
+              stroke-width="7"
+              stroke-linecap="round"
+              stroke-dasharray="207.35"
+              stroke-dashoffset="207.35"
+              class="transition-all duration-500"
+            ></circle>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="scorePercentVal" dir="ltr" class="font-en font-black text-lg leading-none">0%</span>
+            <span id="scoreRingWord" class="text-[10px] font-bold text-teal-100 mt-0.5">يبدأ</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5 text-right">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center text-sm shadow-sm">🏆</span>
+            <h3 class="text-base sm:text-lg font-black">درجة الاختبار</h3>
+          </div>
+          <p class="text-xs text-teal-50/90 font-semibold">
+            تتحدث الدرجة الشاملة تلقائياً عبر الصفحات الأربع (36 سؤالاً)
+          </p>
+          <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+            <span id="gradeStatusBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/20 border border-white/25">
+              ✨ ابدأ الحل ليظهر التقدير
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+            <span id="miniScoreP1" dir="ltr" class="font-en text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/20">P1: 0/12</span>
+            <span id="miniScoreP2" dir="ltr" class="font-en text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/20">P2: 0/6</span>
+            <span id="miniScoreP3" dir="ltr" class="font-en text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/20">P3: 0/6</span>
+            <span id="miniScoreP4" dir="ltr" class="font-en text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/20">P4: 0/12</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Left Side (in RTL): 3 Glass Metric Boxes -->
+      <div class="grid grid-cols-3 gap-2.5 w-full md:w-auto shrink-0">
+        <div class="rounded-2xl bg-white/15 backdrop-blur border border-white/20 px-4 py-2.5 flex flex-col items-center justify-center min-w-[92px]">
+          <span class="text-[11px] font-bold text-teal-100">🎯 الدرجة</span>
+          <span id="footerTotalScore" dir="ltr" class="font-en font-black text-lg sm:text-xl mt-0.5">0 / 36</span>
+        </div>
+
+        <div class="rounded-2xl bg-white/15 backdrop-blur border border-white/20 px-4 py-2.5 flex flex-col items-center justify-center min-w-[92px]">
+          <span class="text-[11px] font-bold text-amber-200">⚡ النقاط</span>
+          <span id="footerPointsVal" dir="ltr" class="font-en font-black text-lg sm:text-xl mt-0.5">0</span>
+        </div>
+
+        <div class="rounded-2xl bg-white/15 backdrop-blur border border-white/20 px-4 py-2.5 flex flex-col items-center justify-center min-w-[92px]">
+          <span class="text-[11px] font-bold text-sky-100">🏅 النجوم</span>
+          <span id="footerStarsVal" class="text-base sm:text-lg tracking-wider mt-0.5 text-amber-300">☆☆☆</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- =====================================================================
+         3.5 INNOVATIVE MOVING LESSON OBJECTIVES RIBBON (WITH ARABIC TRANSLATION)
+    ===================================================================== -->
+    <section
+      id="objectivesRibbonSection"
+      aria-label="أهداف الدرس المتحركة"
+      class="objectives-ribbon-shell rounded-3xl p-[2.5px] transition-all"
+    >
+      <div class="bg-white/95 backdrop-blur-md rounded-[22px] p-3 sm:p-4 flex flex-col gap-3">
+
+        <!-- Ribbon Top Control Strip -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2.5">
+            <span class="objective-pulse w-9 h-9 rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 text-white flex items-center justify-center text-lg shadow-md shrink-0">
+              🎯
+            </span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm sm:text-base font-black text-rose-700 leading-tight">
+                  أهداف الدرس التفاعلية
+                </h3>
+                <span class="font-en text-[11px] font-black px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 border border-pink-300">
+                  Lesson Objectives
+                </span>
+                <span class="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                  <span>شريط متحرك</span>
+                </span>
+              </div>
+              <p class="text-[11px] sm:text-xs font-semibold text-slate-500 mt-0.5">
+                مرّر المؤشر لإيقاف الشريط مؤقتاً، أو انقر على أي هدف للاستماع إليه بالصوت الفخم ✨
+              </p>
+            </div>
+          </div>
+
+          <!-- Interactive Ribbon Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button
+              id="btnToggleMarquee"
+              type="button"
+              onclick="toggleObjectivesMarquee()"
+              class="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 font-extrabold text-xs transition-all active:scale-95 flex items-center gap-1.5"
+            >
+              <span id="marqueeToggleIcon">⏸️</span>
+              <span id="marqueeToggleText">إيقاف الحركة</span>
+            </button>
+
+            <button
+              id="btnToggleObjectivesCards"
+              type="button"
+              onclick="toggleObjectivesExpanded()"
+              class="px-3 py-1.5 rounded-xl bg-gradient-to-l from-pink-600 to-rose-500 hover:brightness-105 text-white font-extrabold text-xs shadow-sm transition-all active:scale-95 flex items-center gap-1.5"
+            >
+              <span id="expandObjIcon">📋</span>
+              <span id="expandObjText">عرض البطاقات</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Smooth Infinite Animated Marquee Viewport (Explicit LTR for seamless translation loop) -->
+        <div class="objectives-marquee-viewport rounded-2xl bg-gradient-to-r from-pink-50/90 via-rose-50/60 to-fuchsia-50/90 border border-pink-200/90 py-3" dir="ltr">
+          <div id="objectivesMarqueeTrack" class="objectives-marquee-track items-stretch">
+            <!-- Group 1 -->
+            <div class="flex items-stretch gap-4 pr-4 shrink-0">
+              <!-- Objective 1 Moving Card -->
+              <div
+                onclick="speakObjective(0, event)"
+                title="انقر للاستماع إلى الهدف الأول"
+                class="group cursor-pointer rounded-2xl bg-white/95 hover:bg-white border-2 border-pink-400 hover:border-rose-500 shadow-sm hover:shadow-md px-4 py-2.5 flex items-center gap-3.5 transition-all"
+              >
+                <div class="flex flex-col items-center justify-center gap-1 shrink-0">
+                  <span class="pink-objective-pill font-en font-black text-xs px-3 py-1 rounded-xl flex items-center gap-1.5">
+                    <span>🌟</span>
+                    <span>Objective 1</span>
+                  </span>
+                  <span class="text-[10px] font-extrabold text-pink-600 flex items-center gap-1 group-hover:scale-105 transition-transform">
+                    <span>🔊</span>
+                    <span>استمع</span>
+                  </span>
+                </div>
+                <div class="flex flex-col items-center justify-center gap-1 border-l-2 border-pink-100 pl-3.5 text-center">
+                  <p class="font-en font-extrabold text-sm sm:text-base text-slate-800 whitespace-nowrap text-center">
+                    By the end of this lesson, students should be able to <span class="text-rose-600">recognize and understand 12 new words</span> to describe the countryside and geographical features.
+                  </p>
+                  <p dir="rtl" class="w-full font-ar font-extrabold text-xs sm:text-sm text-teal-800 bg-teal-50/90 border border-teal-200/80 rounded-xl px-4 py-1 text-center whitespace-nowrap">
+                    🌐 بنهاية هذا الدرس، ينبغي أن يكون الطلاب قادرين على <span class="text-rose-600">التعرّف على 12 كلمة جديدة وفهمها</span> لوصف الريف والمعالم الجغرافية.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Decorative Sparkle Divider -->
+              <div class="flex items-center justify-center px-1 text-pink-400 text-xl font-black select-none" aria-hidden="true">✦</div>
+
+              <!-- Objective 2 Moving Card -->
+              <div
+                onclick="speakObjective(1, event)"
+                title="انقر للاستماع إلى الهدف الثاني"
+                class="group cursor-pointer rounded-2xl bg-white/95 hover:bg-white border-2 border-fuchsia-400 hover:border-purple-500 shadow-sm hover:shadow-md px-4 py-2.5 flex items-center gap-3.5 transition-all"
+              >
+                <div class="flex flex-col items-center justify-center gap-1 shrink-0">
+                  <span class="pink-objective-pill font-en font-black text-xs px-3 py-1 rounded-xl flex items-center gap-1.5">
+                    <span>🚀</span>
+                    <span>Objective 2</span>
+                  </span>
+                  <span class="text-[10px] font-extrabold text-fuchsia-600 flex items-center gap-1 group-hover:scale-105 transition-transform">
+                    <span>🔊</span>
+                    <span>استمع</span>
+                  </span>
+                </div>
+                <div class="flex flex-col items-center justify-center gap-1 border-l-2 border-fuchsia-100 pl-3.5 text-center">
+                  <p class="font-en font-extrabold text-sm sm:text-base text-slate-800 whitespace-nowrap text-center">
+                    By the end of this lesson, students should be able to <span class="text-fuchsia-600">remember and say the vocabulary words</span> from page 58.
+                  </p>
+                  <p dir="rtl" class="w-full font-ar font-extrabold text-xs sm:text-sm text-indigo-800 bg-indigo-50/90 border border-indigo-200/80 rounded-xl px-4 py-1 text-center whitespace-nowrap">
+                    🌐 بنهاية هذا الدرس، ينبغي أن يكون الطلاب قادرين على <span class="text-fuchsia-600">تذكّر مفردات صفحة 58 ونطقها</span> بطلاقة.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Decorative Sparkle Divider -->
+              <div class="flex items-center justify-center px-1 text-teal-500 text-xl font-black select-none" aria-hidden="true">✦</div>
+            </div>
+
+            <!-- Group 2 (Identical Duplicate for Seamless Infinite Marquee Loop) -->
+            <div class="flex items-stretch gap-4 pr-4 shrink-0" aria-hidden="true">
+              <!-- Objective 1 Moving Card (Duplicate) -->
+              <div
+                onclick="speakObjective(0, event)"
+                class="group cursor-pointer rounded-2xl bg-white/95 hover:bg-white border-2 border-pink-400 hover:border-rose-500 shadow-sm hover:shadow-md px-4 py-2.5 flex items-center gap-3.5 transition-all"
+              >
+                <div class="flex flex-col items-center justify-center gap-1 shrink-0">
+                  <span class="pink-objective-pill font-en font-black text-xs px-3 py-1 rounded-xl flex items-center gap-1.5">
+                    <span>🌟</span>
+                    <span>Objective 1</span>
+                  </span>
+                  <span class="text-[10px] font-extrabold text-pink-600 flex items-center gap-1">
+                    <span>🔊</span>
+                    <span>استمع</span>
+                  </span>
+                </div>
+                <div class="flex flex-col items-center justify-center gap-1 border-l-2 border-pink-100 pl-3.5 text-center">
+                  <p class="font-en font-extrabold text-sm sm:text-base text-slate-800 whitespace-nowrap text-center">
+                    By the end of this lesson, students should be able to <span class="text-rose-600">recognize and understand 12 new words</span> to describe the countryside and geographical features.
+                  </p>
+                  <p dir="rtl" class="w-full font-ar font-extrabold text-xs sm:text-sm text-teal-800 bg-teal-50/90 border border-teal-200/80 rounded-xl px-4 py-1 text-center whitespace-nowrap">
+                    🌐 بنهاية هذا الدرس، ينبغي أن يكون الطلاب قادرين على <span class="text-rose-600">التعرّف على 12 كلمة جديدة وفهمها</span> لوصف الريف والمعالم الجغرافية.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-center px-1 text-pink-400 text-xl font-black select-none">✦</div>
+
+              <!-- Objective 2 Moving Card (Duplicate) -->
+              <div
+                onclick="speakObjective(1, event)"
+                class="group cursor-pointer rounded-2xl bg-white/95 hover:bg-white border-2 border-fuchsia-400 hover:border-purple-500 shadow-sm hover:shadow-md px-4 py-2.5 flex items-center gap-3.5 transition-all"
+              >
+                <div class="flex flex-col items-center justify-center gap-1 shrink-0">
+                  <span class="pink-objective-pill font-en font-black text-xs px-3 py-1 rounded-xl flex items-center gap-1.5">
+                    <span>🚀</span>
+                    <span>Objective 2</span>
+                  </span>
+                  <span class="text-[10px] font-extrabold text-fuchsia-600 flex items-center gap-1">
+                    <span>🔊</span>
+                    <span>استمع</span>
+                  </span>
+                </div>
+                <div class="flex flex-col items-center justify-center gap-1 border-l-2 border-fuchsia-100 pl-3.5 text-center">
+                  <p class="font-en font-extrabold text-sm sm:text-base text-slate-800 whitespace-nowrap text-center">
+                    By the end of this lesson, students should be able to <span class="text-fuchsia-600">remember and say the vocabulary words</span> from page 58.
+                  </p>
+                  <p dir="rtl" class="w-full font-ar font-extrabold text-xs sm:text-sm text-indigo-800 bg-indigo-50/90 border border-indigo-200/80 rounded-xl px-4 py-1 text-center whitespace-nowrap">
+                    🌐 بنهاية هذا الدرس، ينبغي أن يكون الطلاب قادرين على <span class="text-fuchsia-600">تذكّر مفردات صفحة 58 ونطقها</span> بطلاقة.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-center px-1 text-teal-500 text-xl font-black select-none">✦</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Expandable Static Pink Objective Cards (Matching Original Worksheet Aesthetic) -->
+        <div id="objectivesExpandedCards" class="hidden grid-cols-1 md:grid-cols-2 gap-4 pt-3 ar-reveal">
+          <!-- Static Card 1 -->
+          <div class="pink-objective-card relative rounded-2xl p-4 pt-7 flex flex-col justify-between gap-3">
+            <div class="pink-objective-pill absolute -top-4 left-4 px-4 py-1 rounded-xl font-en font-black text-base flex items-center gap-1.5">
+              <span>🎯</span>
+              <span>Objective 1</span>
+            </div>
+            <button
+              type="button"
+              onclick="speakObjective(0, event)"
+              title="استمع للهدف الأول"
+              class="absolute top-3 right-3 w-8 h-8 rounded-xl bg-white/90 hover:bg-pink-600 text-pink-600 hover:text-white border border-pink-300 flex items-center justify-center shadow-sm transition-colors"
+            >
+              🔊
+            </button>
+            <p dir="ltr" class="font-en font-extrabold text-sm sm:text-base text-slate-700 leading-relaxed text-left pr-8">
+              By the end of this lesson, students should be able to recognize and understand 12 new words to describe the countryside and geographical features.
+            </p>
+            <div dir="rtl" class="rounded-xl bg-white/90 border border-pink-200 px-3 py-2 text-xs sm:text-sm font-extrabold text-rose-800 leading-relaxed text-center">
+              🌐 <span class="text-pink-700">الترجمة:</span> بنهاية هذا الدرس، ينبغي أن يكون الطلاب قادرين على التعرّف على 12 كلمة جديدة وفهمها لوصف الريف والمعالم الجغرافية.
+            </div>
+          </div>
+
+          <!-- Static Card 2 -->
+          <div class="pink-objective-card relative rounded-2xl p-4 pt-7 flex flex-col justify-between gap-3">
+            <div class="pink-objective-pill absolute -top-4 left-4 px-4 py-1 rounded-xl font-en font-black text-base flex items-center gap-1.5">
+              <span>✨</span>
+              <span>Objective 2</span>
+            </div>
+            <button
+              type="button"
+              onclick="speakObjective(1, event)"
+              title="استمع للهدف الثاني"
+              class="absolute top-3 right-3 w-8 h-8 rounded-xl bg-white/90 hover:bg-pink-600 text-pink-600 hover:text-white border border-pink-300 flex items-center justify-center shadow-sm transition-colors"
+            >
+              🔊
+            </button>
+            <p dir="ltr" class="font-en font-extrabold text-sm sm:text-base text-slate-700 leading-relaxed text-left pr-8">
+              By the end of this lesson, students should be able to remember and say the vocabulary words from page 58.
+            </p>
+            <div dir="rtl" class="rounded-xl bg-white/90 border border-pink-200 px-3 py-2 text-xs sm:text-sm font-extrabold text-rose-800 leading-relaxed text-center">
+              🌐 <span class="text-pink-700">الترجمة:</span> بنهاية هذا الدرس، ينبغي أن يكون الطلاب قادرين على تذكّر مفردات صفحة 58 ونطقها بطلاقة.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- =====================================================================
+       4. INTERACTIVE IMAGE ZOOM LIGHTBOX MODAL
+  ===================================================================== -->
+  <div
+    id="zoomModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-6"
+    onclick="if(event.target === this) closeZoomModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="zoomModalTitle"
+  >
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden flex flex-col">
+      <!-- Modal Header -->
+      <div class="px-4 sm:px-5 py-3.5 bg-gradient-to-l from-teal-700 to-emerald-600 text-white flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-base shrink-0">🔍</span>
+          <h3 id="zoomModalTitle" class="font-extrabold text-sm sm:text-base truncate">معاينة الصورة</h3>
+        </div>
+        <button
+          type="button"
+          onclick="closeZoomModal()"
+          class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black text-lg flex items-center justify-center transition-colors shrink-0"
+          aria-label="إغلاق نافذة التكبير"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Zoomable Viewport -->
+      <div id="zoomViewport" class="bg-slate-900/5 p-4 sm:p-6 flex items-center justify-center overflow-auto min-h-[260px] sm:min-h-[340px] max-h-[65vh]">
+        <div
+          id="zoomArtworkWrap"
+          class="nature-art-card w-full max-w-[520px] aspect-[16/10] rounded-2xl overflow-hidden shadow-xl border-4 border-white transition-transform duration-200 origin-center"
+        ></div>
+      </div>
+
+      <!-- Zoom Controls Bar -->
+      <div class="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2" dir="ltr">
+          <button
+            type="button"
+            onclick="adjustZoom(-0.2)"
+            class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-en font-black text-sm hover:bg-slate-100 active:scale-95 transition-all"
+            aria-label="تصغير"
+          >
+            −
+          </button>
+          <span id="zoomLevelLabel" class="font-en font-extrabold text-sm text-teal-700 min-w-[52px] text-center">100%</span>
+          <button
+            type="button"
+            onclick="adjustZoom(0.2)"
+            class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-en font-black text-sm hover:bg-slate-100 active:scale-95 transition-all"
+            aria-label="تكبير"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onclick="resetZoomLevel()"
+            class="px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 font-bold text-xs hover:bg-teal-100 active:scale-95 transition-all"
+          >
+            إعادة الضبط
+          </button>
+        </div>
+
+        <button
+          id="zoomSpeakBtn"
+          type="button"
+          class="hidden px-3.5 py-1.5 rounded-xl bg-teal-600 text-white font-bold text-xs sm:text-sm hover:bg-teal-700 active:scale-95 transition-all flex items-center gap-1.5"
+        >
+          <span>🔊</span>
+          <span>استمع للنطق</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       5. CUSTOM RESET CONFIRMATION MODAL (NO alert/confirm)
+  ===================================================================== -->
+  <div
+    id="resetModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+    onclick="if(event.target === this) closeResetModal()"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 text-center flex flex-col gap-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl">
+        🔄
+      </div>
+      <div>
+        <h3 class="text-lg font-black text-slate-800">إعادة ضبط الكتاب؟</h3>
+        <p class="text-sm font-semibold text-slate-500 mt-1">
+          سيتم مسح جميع إجاباتك عبر الصفحات الأربع وإعادة المؤقت والدرجة إلى الصفر.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onclick="closeResetModal()"
+          class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm transition-colors"
+        >
+          إلغاء
+        </button>
+        <button
+          type="button"
+          onclick="confirmResetAll()"
+          class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-105 text-white font-extrabold text-sm shadow-md transition-all"
+        >
+          نعم، ابدأ من جديد
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div
+    id="toastBox"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-2xl bg-slate-900/95 text-white font-bold text-xs sm:text-sm shadow-xl border border-white/10"
+  ></div>
+
+  <!-- =====================================================================
+       6. COMPLETE APPLICATION JAVASCRIPT
+  ===================================================================== -->
+  <script>
+    /* =====================================================================
+       A. DATA DEFINITIONS FOR ALL 4 PAGES
+    ===================================================================== */
+    const P1_ITEMS = [
+      { id: 1,  word: 'Earth',       ar: 'كوكب الأرض',   svgKey: 'earth',       chipColor: 'border-emerald-400 text-emerald-800 bg-emerald-50/70' },
+      { id: 2,  word: 'lake',        ar: 'بحيرة',         svgKey: 'lake',        chipColor: 'border-purple-400 text-purple-800 bg-purple-50/70' },
+      { id: 3,  word: 'mountain',    ar: 'جبل',           svgKey: 'mountain',    chipColor: 'border-teal-400 text-teal-800 bg-teal-50/70' },
+      { id: 4,  word: 'forest',      ar: 'غابة',          svgKey: 'forest',      chipColor: 'border-sky-400 text-sky-800 bg-sky-50/70' },
+      { id: 5,  word: 'island',      ar: 'جزيرة',         svgKey: 'island',      chipColor: 'border-blue-400 text-blue-800 bg-blue-50/70' },
+      { id: 6,  word: 'hill',        ar: 'تل',            svgKey: 'hill',        chipColor: 'border-emerald-400 text-emerald-800 bg-emerald-50/70' },
+      { id: 7,  word: 'field',       ar: 'حقل',           svgKey: 'field',       chipColor: 'border-teal-400 text-teal-800 bg-teal-50/70' },
+      { id: 8,  word: 'waterfall',   ar: 'شلال',          svgKey: 'waterfall',   chipColor: 'border-violet-400 text-violet-800 bg-violet-50/70' },
+      { id: 9,  word: 'cave',        ar: 'كهف',           svgKey: 'cave',        chipColor: 'border-amber-400 text-amber-800 bg-amber-50/70' },
+      { id: 10, word: 'desert',      ar: 'صحراء',         svgKey: 'desert',      chipColor: 'border-orange-400 text-orange-800 bg-orange-50/70' },
+      { id: 11, word: 'countryside', ar: 'الريف',         svgKey: 'countryside', chipColor: 'border-rose-400 text-rose-800 bg-rose-50/70' },
+      { id: 12, word: 'land',        ar: 'أرض / يابسة',   svgKey: 'land',        chipColor: 'border-pink-400 text-pink-800 bg-pink-50/70' }
+    ];
+
+    // Shuffled display order for Page 1 Word Bank (matching original visual order)
+    const P1_BANK_ORDER = [7, 12, 8, 5, 3, 1, 11, 2, 4, 6, 9, 10];
+
+    const P2_QUESTIONS = [
+      {
+        id: 1,
+        icon: '🌲',
+        svgKey: 'forest',
+        before: 'A place with lots of trees is called a',
+        after: '.',
+        options: ['forest', 'desert'],
+        answer: 'forest',
+        arBefore: 'المكان الذي يحتوي على الكثير من الأشجار يُسمى',
+        arAnswer: 'الغابة',
+        arAfter: '.'
+      },
+      {
+        id: 2,
+        icon: '🏜️',
+        svgKey: 'desert',
+        before: 'A hot, dry place with lots of sand is a',
+        after: '.',
+        options: ['Waterfall', 'Desert'],
+        answer: 'Desert',
+        arBefore: 'المكان الحار والجاف الذي يحتوي على الكثير من الرمال هو',
+        arAnswer: 'الصحراء',
+        arAfter: '.'
+      },
+      {
+        id: 3,
+        icon: '🐄',
+        svgKey: 'field',
+        before: 'A large green area where cows and sheep can live:',
+        after: '.',
+        options: ['Field', 'lake'],
+        answer: 'Field',
+        arBefore: 'مساحة خضراء واسعة تعيش فيها الأبقار والأغنام:',
+        arAnswer: 'الحقل',
+        arAfter: '.'
+      },
+      {
+        id: 4,
+        icon: '🏡',
+        svgKey: 'countryside',
+        before: 'People live outside the city in the',
+        after: '.',
+        options: ['Lake', 'Countryside'],
+        answer: 'Countryside',
+        arBefore: 'يعيش الناس خارج المدينة في',
+        arAnswer: 'الريف',
+        arAfter: '.'
+      },
+      {
+        id: 5,
+        icon: '🌍',
+        svgKey: 'earth',
+        before: 'We live on the planet',
+        after: '.',
+        options: ['Earth', 'hill'],
+        answer: 'Earth',
+        arBefore: 'نحن نعيش على كوكب',
+        arAnswer: 'الأرض',
+        arAfter: '.'
+      },
+      {
+        id: 6,
+        icon: '💦',
+        svgKey: 'waterfall',
+        before: 'Where water falls from a high point:',
+        after: '.',
+        options: ['waterfall', 'island'],
+        answer: 'waterfall',
+        arBefore: 'المكان الذي تسقط فيه المياه من نقطة مرتفعة:',
+        arAnswer: 'الشلال',
+        arAfter: '.'
+      }
+    ];
+
+    const P3_WORDS = [
+      { id: 1, word: 'Island',   svgKey: 'island',   correctDesc: 'b', border: 'border-teal-400',    badgeBg: 'bg-teal-600',    stroke: '#0d9488' },
+      { id: 2, word: 'Lake',     svgKey: 'lake',     correctDesc: 'd', border: 'border-sky-400',     badgeBg: 'bg-sky-600',     stroke: '#0284c7' },
+      { id: 3, word: 'Mountain', svgKey: 'mountain', correctDesc: 'f', border: 'border-orange-400',  badgeBg: 'bg-orange-500',  stroke: '#f97316' },
+      { id: 4, word: 'Cave',     svgKey: 'cave',     correctDesc: 'c', border: 'border-purple-400',  badgeBg: 'bg-purple-600',  stroke: '#9333ea' },
+      { id: 5, word: 'Hill',     svgKey: 'hill',     correctDesc: 'a', border: 'border-emerald-400', badgeBg: 'bg-emerald-600', stroke: '#10b981' },
+      { id: 6, word: 'Land',     svgKey: 'land',     correctDesc: 'e', border: 'border-amber-400',   badgeBg: 'bg-amber-500',   stroke: '#d97706' }
+    ];
+
+    const P3_DESCRIPTIONS = [
+      { id: 'a', text: 'Like a mountain, but much smaller.',         ar: 'مثل الجبل، لكنه أصغر بكثير.' },
+      { id: 'b', text: 'Land surrounded by water.',                  ar: 'أرض تحيط بها المياه من جميع الجهات.' },
+      { id: 'c', text: 'A large hole inside a mountain or hill.',    ar: 'فجوة كبيرة داخل جبل أو تل.' },
+      { id: 'd', text: 'A big area of water surrounded by land.',    ar: 'مساحة كبيرة من المياه تحيط بها اليابسة.' },
+      { id: 'e', text: 'A big open area of ground.',                 ar: 'مساحة واسعة ومفتوحة من الأرض.' },
+      { id: 'f', text: 'A very high land.',                          ar: 'أرض مرتفعة جداً.' }
+    ];
+
+    const P4_ITEMS = [
+      { id: 1,  word: 'Cave',        ar: 'كهف',         prefix: 'Ca',     missing: 'v', suffix: 'e',    svgKey: 'cave' },
+      { id: 2,  word: 'Mountain',    ar: 'جبل',         prefix: 'Moun',   missing: 't', suffix: 'ain',  svgKey: 'mountain' },
+      { id: 3,  word: 'Field',       ar: 'حقل',         prefix: 'Fi',     missing: 'e', suffix: 'ld',   svgKey: 'field' },
+      { id: 4,  word: 'Hill',        ar: 'تل',          prefix: 'H',      missing: 'i', suffix: 'll',   svgKey: 'hill' },
+      { id: 5,  word: 'Forest',      ar: 'غابة',        prefix: 'F',      missing: 'o', suffix: 'rest', svgKey: 'forest' },
+      { id: 6,  word: 'Countryside', ar: 'الريف',       prefix: 'Countr', missing: 'y', suffix: 'side', svgKey: 'countryside' },
+      { id: 7,  word: 'Desert',      ar: 'صحراء',       prefix: 'Dese',   missing: 'r', suffix: 't',    svgKey: 'desert' },
+      { id: 8,  word: 'Lake',        ar: 'بحيرة',       prefix: 'L',      missing: 'a', suffix: 'ke',   svgKey: 'lake' },
+      { id: 9,  word: 'Waterfall',   ar: 'شلال',        prefix: 'Water',  missing: 'f', suffix: 'all',  svgKey: 'waterfall' },
+      { id: 10, word: 'Land',        ar: 'أرض / يابسة', prefix: 'La',     missing: 'n', suffix: 'd',    svgKey: 'land' },
+      { id: 11, word: 'Earth',       ar: 'كوكب الأرض',  prefix: 'Eart',   missing: 'h', suffix: '',     svgKey: 'earth' },
+      { id: 12, word: 'Island',      ar: 'جزيرة',       prefix: 'I',      missing: 's', suffix: 'land', svgKey: 'island' }
+    ];
+
+    const P4_BANK_LETTERS = [
+      { id: 'L1',  letter: 'f', style: 'border-teal-400 text-teal-700 bg-teal-50' },
+      { id: 'L2',  letter: 'e', style: 'border-sky-400 text-sky-700 bg-sky-50' },
+      { id: 'L3',  letter: 's', style: 'border-purple-400 text-purple-700 bg-purple-50' },
+      { id: 'L4',  letter: 'o', style: 'border-rose-400 text-rose-700 bg-rose-50' },
+      { id: 'L5',  letter: 'y', style: 'border-emerald-400 text-emerald-700 bg-emerald-50' },
+      { id: 'L6',  letter: 'v', style: 'border-amber-400 text-amber-700 bg-amber-50' },
+      { id: 'L7',  letter: 'i', style: 'border-teal-400 text-teal-700 bg-teal-50' },
+      { id: 'L8',  letter: 'a', style: 'border-blue-400 text-blue-700 bg-blue-50' },
+      { id: 'L9',  letter: 't', style: 'border-violet-400 text-violet-700 bg-violet-50' },
+      { id: 'L10', letter: 'h', style: 'border-pink-400 text-pink-700 bg-pink-50' },
+      { id: 'L11', letter: 'r', style: 'border-emerald-400 text-emerald-700 bg-emerald-50' },
+      { id: 'L12', letter: 'n', style: 'border-orange-400 text-orange-700 bg-orange-50' }
+    ];
+
+    /* =====================================================================
+       B. APPLICATION STATE
+    ===================================================================== */
+    const state = {
+      page: 1,
+      mode: 'instant', // 'instant' | 'exam'
+      examGraded: false,
+      soundEnabled: true,
+      elapsedSeconds: 0,
+      timerHandle: null,
+
+      // Page 1: { [cardId]: wordText }
+      p1Answers: {},
+      p1SelectedWord: null,
+
+      // Page 2: { [questionId]: chosenOption }
+      p2Answers: {},
+
+      // Page 3: { [wordId]: descId }
+      p3Matches: {},
+      p3SelectedWordId: null,
+      p3Drag: null, // { wordId, x, y }
+
+      // Page 4: { [itemId]: typedOrDroppedChar }
+      p4Answers: {},
+      p4SelectedLetter: null,
+
+      // Zoom Modal
+      zoomScale: 1,
+      zoomWordToSpeak: null
+    };
+
+    function showFeedback() {
+      return state.mode === 'instant' || state.examGraded;
+    }
+
+    /* =====================================================================
+       C. SOUND EFFECTS (Web Audio API) & SPEECH SYNTHESIS
+    ===================================================================== */
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (e) {
+        return null;
+      }
+      return audioCtx;
+    }
+
+    function playTone(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (type === 'correct') {
+          [523.25, 659.25, 783.99].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.065);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.065);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.065 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.065);
+            osc.stop(now + idx * 0.065 + 0.24);
+          });
+        } else if (type === 'wrong') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.2);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'flip') {
+          const bufferSize = Math.floor(ctx.sampleRate * 0.13);
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI) * 0.35;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1350, now);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+        } else if (type === 'pop') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      } catch (e) {
+        // Ignore audio restrictions silently
+      }
+    }
+
+    let cachedFemaleVoice = null;
+    let manualVoiceURI = 'auto';
+
+    /**
+     * Ranks and selects the most luxurious, rich, velvety female English voice
+     * available on the device/browser (prioritizing refined British RP & Premium/Neural
+     * studio female voices such as Serena, Sonia, Kate, Libby, Google UK English Female,
+     * Ava/Zoe Enhanced, Victoria, Allison, Emma, Aria, etc.).
+     */
+    function selectLuxuriousFemaleVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+
+      const englishVoices = voices.filter(v => /^en(-|_|$)/i.test(v.lang || ''));
+      if (!englishVoices.length) return null;
+
+      // Priority order for rich, refined, prestigious female voices
+      const luxuryFemaleNames = [
+        'serena', 'sonia', 'google uk english female', 'kate', 'stephanie',
+        'libby', 'victoria', 'ava', 'zoe', 'emma', 'allison', 'aria',
+        'hazel', 'susan', 'fiona', 'moira', 'martha', 'samantha',
+        'jenny', 'michelle', 'catherine', 'joanna', 'karen', 'tessa',
+        'google us english', 'zira', 'female', 'woman'
+      ];
+
+      const maleHints = [
+        'male', 'david', 'mark', 'george', 'daniel', 'alex', 'fred',
+        'guy', 'ryan', 'christopher', 'andrew', 'brian', 'james',
+        'thomas', 'arthur', 'oliver', 'aaron', 'albert', 'ralph',
+        'rishi', 'eddy', 'reed', 'rocko', 'grandpa', 'junior'
+      ];
+
+      const scoredFemaleVoices = englishVoices
+        .map(voice => {
+          const name = (voice.name || '').toLowerCase();
+          const lang = (voice.lang || '').toLowerCase();
+          let score = 0;
+
+          // Strong preference for refined British RP (en-GB) for a regal, luxurious timbre
+          if (lang === 'en-gb') score += 32;
+          else if (lang === 'en-au' || lang === 'en-ie') score += 16;
+          else if (lang === 'en-us') score += 14;
+          else score += 6;
+
+          // Heavy boost for Studio / Premium / Enhanced / Neural / Natural voices
+          if (
+            name.includes('premium') ||
+            name.includes('enhanced') ||
+            name.includes('natural') ||
+            name.includes('neural') ||
+            name.includes('online') ||
+            name.includes('studio')
+          ) {
+            score += 38;
+          }
+
+          // Match curated luxurious female voices
+          const luxuryIdx = luxuryFemaleNames.findIndex(hint => name.includes(hint));
+          if (luxuryIdx !== -1) {
+            score += 100 - luxuryIdx * 2;
+          }
+
+          // Filter out male or novelty voices
+          const isMale = maleHints.some(hint => new RegExp(`\\b${hint}\\b`, 'i').test(name));
+          if (isMale) {
+            score -= 200;
+          }
+
+          return { voice, score, isMale };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      const bestMatch = scoredFemaleVoices[0] ? scoredFemaleVoices[0].voice : englishVoices[0];
+      cachedFemaleVoice = bestMatch;
+
+      // Populate voice selector dropdown with available female English voices
+      populateVoicePicker(scoredFemaleVoices.filter(item => !item.isMale));
+
+      if (manualVoiceURI !== 'auto') {
+        const chosen = englishVoices.find(v => v.voiceURI === manualVoiceURI);
+        if (chosen) return chosen;
+      }
+
+      return cachedFemaleVoice;
+    }
+
+    function populateVoicePicker(femaleList) {
+      const picker = document.getElementById('voicePicker');
+      if (!picker) return;
+
+      const bestLabel = cachedFemaleVoice
+        ? `تلقائي فخم · ${cachedFemaleVoice.name.replace(/Microsoft |Google |Online \(Natural\) /gi, '').split(' - ')[0]}`
+        : 'صوت فخم تلقائي (متحدثة)';
+
+      const optionsHtml = [
+        `<option value="auto">${bestLabel}</option>`,
+        ...femaleList.slice(0, 12).map(({ voice }) => {
+          const shortName = voice.name
+            .replace(/Microsoft |Google |Online \(Natural\) /gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const region = (voice.lang || '').toUpperCase();
+          return `<option value="${voice.voiceURI.replace(/"/g, '&quot;')}">${shortName} (${region})</option>`;
+        })
+      ].join('');
+
+      picker.innerHTML = optionsHtml;
+      picker.value = manualVoiceURI;
+    }
+
+    function onVoiceSelectionChange(uri) {
+      manualVoiceURI = uri || 'auto';
+      selectLuxuriousFemaleVoice();
+      if (!state.soundEnabled) {
+        toggleSound();
+      }
+      speakText('Nature');
+      showToast('تم تفعيل صوت المتحدثة الفخم 👑');
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      selectLuxuriousFemaleVoice();
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', selectLuxuriousFemaleVoice);
+      } else {
+        window.speechSynthesis.onvoiceschanged = selectLuxuriousFemaleVoice;
+      }
+    }
+
+    function speakText(text, ev) {
+      if (ev) ev.stopPropagation();
+      if (!state.soundEnabled || !text) return;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const femaleVoice = selectLuxuriousFemaleVoice() || cachedFemaleVoice;
+
+          if (femaleVoice) {
+            utter.voice = femaleVoice;
+            utter.lang = femaleVoice.lang || 'en-GB';
+          } else {
+            utter.lang = 'en-GB';
+          }
+
+          // Rich, velvety, poised luxury delivery (slightly deeper pitch & unhurried cadence)
+          const isSingleWord = text.trim().split(/\s+/).length === 1;
+          utter.rate = isSingleWord ? 0.78 : 0.83;
+          utter.pitch = 0.92;
+          utter.volume = 1.0;
+
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (e) {
+        // Ignore speech synthesis errors
+      }
+    }
+
+    /* =====================================================================
+       D. UI ICONS & UNIQUE-ID HIGH-CRAFT NATURE SVG ILLUSTRATIONS
+    ===================================================================== */
+    function zoomIconSvg(cls = 'w-4 h-4') {
+      return `
+        <svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          <line x1="11" y1="8" x2="11" y2="14"></line>
+          <line x1="8" y1="11" x2="14" y2="11"></line>
+        </svg>
+      `;
+    }
+
+    function speakerIconSvg(cls = 'w-4 h-4') {
+      return `
+        <svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      `;
+    }
+
+    let svgIdCounter = 0;
+
+    /**
+     * Generates crisp, rich SVG nature illustrations with guaranteed unique IDs
+     * so gradients and clipPaths never clash across multiple cards or the zoom modal.
+     */
+    function getNatureSvg(key) {
+      const u = `n${++svgIdCounter}_`;
+
+      switch (key) {
+        /* 1. EARTH — Innovative, glossy 3D smiling cartoon Earth in vibrant magical space */
+        case 'earth':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="${u}space" cx="50%" cy="46%" r="68%">
+                <stop offset="0%" stop-color="#1e3a8a"/>
+                <stop offset="52%" stop-color="#111d5e"/>
+                <stop offset="100%" stop-color="#070b2b"/>
+              </radialGradient>
+              <radialGradient id="${u}halo" cx="50%" cy="50%" r="50%">
+                <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.45"/>
+                <stop offset="82%" stop-color="#60a5fa" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="${u}ocean" cx="38%" cy="28%" r="72%">
+                <stop offset="0%" stop-color="#aef1ff"/>
+                <stop offset="32%" stop-color="#4fd4ff"/>
+                <stop offset="72%" stop-color="#0ea5e9"/>
+                <stop offset="100%" stop-color="#1d4ed8"/>
+              </radialGradient>
+              <linearGradient id="${u}land" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#bef264"/>
+                <stop offset="55%" stop-color="#65a30d"/>
+                <stop offset="100%" stop-color="#15803d"/>
+              </linearGradient>
+              <radialGradient id="${u}cheek" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="60%" stop-color="#facc15"/>
+                <stop offset="100%" stop-color="#d97706"/>
+              </radialGradient>
+              <radialGradient id="${u}iris" cx="42%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="55%" stop-color="#1d4ed8"/>
+                <stop offset="100%" stop-color="#0f172a"/>
+              </radialGradient>
+              <clipPath id="${u}globeClip">
+                <circle cx="160" cy="100" r="70"/>
+              </clipPath>
+            </defs>
+
+            <!-- Deep Starry Space -->
+            <rect width="320" height="200" fill="url(#${u}space)"/>
+
+            <!-- Nebula Glows -->
+            <ellipse cx="62" cy="48" rx="54" ry="26" fill="#6366f1" opacity="0.16"/>
+            <ellipse cx="262" cy="155" rx="58" ry="28" fill="#06b6d4" opacity="0.15"/>
+
+            <!-- Twinkling Stars & Sparkles -->
+            <g fill="#fef9c3">
+              <circle cx="38" cy="36" r="2.2" class="anim-twinkle"/>
+              <circle cx="88" cy="24" r="1.6"/>
+              <circle cx="242" cy="28" r="2.1" class="anim-twinkle-slow"/>
+              <circle cx="292" cy="72" r="1.8"/>
+              <circle cx="28" cy="148" r="2" class="anim-twinkle-slow"/>
+              <circle cx="72" cy="176" r="1.5"/>
+              <circle cx="248" cy="174" r="2.2" class="anim-twinkle"/>
+              <circle cx="296" cy="138" r="1.4"/>
+            </g>
+            <!-- 4-Point Stars -->
+            <path d="M54 74 L57 83 L66 86 L57 89 L54 98 L51 89 L42 86 L51 83 Z" fill="#fde047" class="anim-twinkle"/>
+            <path d="M270 112 L272 118 L278 120 L272 122 L270 128 L268 122 L262 120 L268 118 Z" fill="#bae6fd" class="anim-twinkle-slow"/>
+
+            <!-- Shooting Star -->
+            <g class="anim-shoot">
+              <line x1="278" y1="22" x2="245" y2="39" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="245" cy="39" r="2.4" fill="#ffffff"/>
+            </g>
+
+            <!-- Glowing Crescent Moon -->
+            <path d="M268 38 C258 42 254 55 260 65 C266 75 280 78 290 71 C279 73 270 67 268 57 C266 49 270 42 276 38 Z" fill="#fde047"/>
+
+            <!-- Floating Smiling Earth Group -->
+            <g class="anim-earth-float">
+              <!-- Atmospheric Halo -->
+              <circle cx="160" cy="100" r="88" fill="url(#${u}halo)"/>
+
+              <!-- Subtle Orbital Ring Back -->
+              <ellipse cx="160" cy="104" rx="95" ry="22" fill="none" stroke="#7dd3fc" stroke-width="1.6" stroke-dasharray="5 6" opacity="0.45" transform="rotate(-11 160 104)"/>
+
+              <!-- Main Ocean Sphere -->
+              <circle cx="160" cy="100" r="70" fill="url(#${u}ocean)" stroke="#0c4a6e" stroke-width="2"/>
+
+              <!-- Clipped Continents & Specular Gloss -->
+              <g clip-path="url(#${u}globeClip)">
+                <!-- North America / Left Upper Continent -->
+                <path d="M84 55 C98 42 122 33 142 35 C149 38 143 48 134 52 C125 56 123 68 112 76 C103 83 96 90 104 97 C110 102 96 105 90 98 C83 90 79 72 84 55 Z" fill="url(#${u}land)" stroke="#14532d" stroke-width="1.6"/>
+                <!-- Greenland-like Island -->
+                <path d="M138 30 C150 28 164 31 166 39 C160 44 148 45 141 49 C136 45 135 35 138 30 Z" fill="url(#${u}land)" stroke="#14532d" stroke-width="1.5"/>
+                <!-- South America / Left Lower Continent -->
+                <path d="M104 108 C114 108 124 118 128 132 C131 144 123 158 131 172 C120 168 107 152 101 136 C96 124 96 112 104 108 Z" fill="url(#${u}land)" stroke="#14532d" stroke-width="1.6"/>
+                <!-- Eurasia & Africa / Right Continent -->
+                <path d="M196 42 C214 44 231 58 236 82 C240 106 232 132 214 152 C206 160 198 158 201 146 C204 134 198 124 191 114 C185 104 193 92 200 84 C194 75 190 64 196 54 Z" fill="url(#${u}land)" stroke="#14532d" stroke-width="1.6"/>
+                <!-- Glossy Top Highlight Arc -->
+                <ellipse cx="152" cy="48" rx="46" ry="18" fill="#ffffff" opacity="0.32"/>
+                <!-- Bottom Rim Reflection -->
+                <path d="M105 142 C135 164 185 164 215 142 C192 156 128 156 105 142 Z" fill="#7dd3fc" opacity="0.45"/>
+              </g>
+
+              <!-- Expressive Eyebrows -->
+              <path d="M126 67 C134 59 146 60 151 67 C144 65 134 65 126 67 Z" fill="#334155" stroke="#0f172a" stroke-width="1"/>
+              <path d="M169 67 C174 60 186 59 194 67 C186 65 176 65 169 67 Z" fill="#334155" stroke="#0f172a" stroke-width="1"/>
+
+              <!-- Large Glossy Blinking Eyes -->
+              <g class="anim-earth-blink">
+                <!-- Left Eye -->
+                <ellipse cx="141" cy="92" rx="14" ry="19" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+                <ellipse cx="141" cy="94" rx="8.8" ry="12" fill="url(#${u}iris)"/>
+                <ellipse cx="141" cy="95" rx="4.6" ry="6.2" fill="#020617"/>
+                <circle cx="137" cy="87" r="3.4" fill="#ffffff"/>
+                <circle cx="145" cy="99" r="1.6" fill="#e0f2fe"/>
+
+                <!-- Right Eye -->
+                <ellipse cx="179" cy="92" rx="14" ry="19" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+                <ellipse cx="179" cy="94" rx="8.8" ry="12" fill="url(#${u}iris)"/>
+                <ellipse cx="179" cy="95" rx="4.6" ry="6.2" fill="#020617"/>
+                <circle cx="175" cy="87" r="3.4" fill="#ffffff"/>
+                <circle cx="183" cy="99" r="1.6" fill="#e0f2fe"/>
+              </g>
+
+              <!-- Cheerful Open Smile with White Teeth & Pink Tongue -->
+              <path d="M137 117 C150 126 170 126 183 117 C178 139 169 147 160 147 C151 147 142 139 137 117 Z" fill="#7f1d1d" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+              <!-- White Upper Teeth -->
+              <path d="M140 119 C152 126 168 126 180 119 C176 128 168 131 160 131 C152 131 144 128 140 119 Z" fill="#ffffff"/>
+              <!-- Pink Tongue -->
+              <path d="M150 140 C154 134 159 136 160 138 C161 136 166 134 170 140 C166 145 154 145 150 140 Z" fill="#fb7185"/>
+              <!-- Chin Crease -->
+              <path d="M152 151 Q160 155 168 151" fill="none" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/>
+
+              <!-- Glowing Golden Cheeks (Matching User Image) -->
+              <ellipse cx="132" cy="112" rx="10" ry="6.5" fill="url(#${u}cheek)" stroke="#b45309" stroke-width="1"/>
+              <ellipse cx="129" cy="109.5" rx="3.2" ry="1.6" fill="#ffffff" opacity="0.75"/>
+              <ellipse cx="188" cy="112" rx="10" ry="6.5" fill="url(#${u}cheek)" stroke="#b45309" stroke-width="1"/>
+              <ellipse cx="185" cy="109.5" rx="3.2" ry="1.6" fill="#ffffff" opacity="0.75"/>
+            </g>
+          </svg>`;
+
+        /* 2. LAKE — Sunset glowing sky, wooden pier, glowing lanterns, rowboat & lotus */
+        case 'lake':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#8b7ab8"/>
+                <stop offset="48%" stop-color="#f3a683"/>
+                <stop offset="100%" stop-color="#fde68a"/>
+              </linearGradient>
+              <linearGradient id="${u}water" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fcd34d"/>
+                <stop offset="28%" stop-color="#d8b4fe"/>
+                <stop offset="65%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#1e40af"/>
+              </linearGradient>
+              <radialGradient id="${u}sun" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fffbeb"/>
+                <stop offset="55%" stop-color="#fde047" stop-opacity="0.8"/>
+                <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Sunset Sky -->
+            <rect width="320" height="100" fill="url(#${u}sky)"/>
+            <!-- Sun Rays -->
+            <g opacity="0.22" fill="#fef3c7">
+              <polygon points="160,82 95,0 130,0"/>
+              <polygon points="160,82 190,0 225,0"/>
+              <polygon points="160,82 25,0 60,0"/>
+              <polygon points="160,82 260,0 295,0"/>
+            </g>
+            <!-- Soft Clouds -->
+            <g fill="#fbcfe8" opacity="0.65">
+              <ellipse cx="64" cy="30" rx="34" ry="11"/>
+              <ellipse cx="254" cy="34" rx="40" ry="12"/>
+              <ellipse cx="115" cy="48" rx="26" ry="8"/>
+            </g>
+            <!-- Distant Sun -->
+            <circle cx="160" cy="84" r="42" fill="url(#${u}sun)"/>
+            <!-- Distant Hills & Shoreline -->
+            <path d="M0 95 Q55 68 115 86 Q165 74 225 84 Q275 68 320 92 L320 100 L0 100 Z" fill="#64748b" opacity="0.72"/>
+            <path d="M0 98 Q38 82 88 98 Z M230 98 Q280 78 320 98 Z" fill="#3f6212" opacity="0.7"/>
+
+            <!-- Lake Surface -->
+            <rect y="98" width="320" height="102" fill="url(#${u}water)"/>
+            <!-- Sun Reflection Shimmer -->
+            <ellipse cx="160" cy="112" rx="44" ry="6" fill="#fef3c7" opacity="0.75"/>
+            <ellipse cx="160" cy="126" rx="28" ry="4" fill="#fef08a" opacity="0.5"/>
+
+            <!-- Water Ripples around Pier -->
+            <ellipse cx="115" cy="148" rx="24" ry="6" fill="none" stroke="#bae6fd" stroke-width="1.3" opacity="0.7"/>
+            <ellipse cx="205" cy="148" rx="24" ry="6" fill="none" stroke="#bae6fd" stroke-width="1.3" opacity="0.7"/>
+
+            <!-- Wooden Pier (T-shaped) -->
+            <g>
+              <!-- Pier Legs -->
+              <rect x="113" y="132" width="6" height="24" rx="2" fill="#5c3a21"/>
+              <rect x="201" y="132" width="6" height="24" rx="2" fill="#5c3a21"/>
+              <!-- Top T-Deck -->
+              <rect x="110" y="122" width="100" height="14" rx="3" fill="#9a6b43" stroke="#5c3a21" stroke-width="1.2"/>
+              <!-- Main Perspective Walkway -->
+              <polygon points="142,135 178,135 198,200 122,200" fill="#a8764c" stroke="#5c3a21" stroke-width="1.4"/>
+              <!-- Plank Lines -->
+              <g stroke="#6b4426" stroke-width="1.2" opacity="0.8">
+                <line x1="140" y1="144" x2="180" y2="144"/>
+                <line x1="137" y1="154" x2="183" y2="154"/>
+                <line x1="134" y1="165" x2="186" y2="165"/>
+                <line x1="130" y1="177" x2="190" y2="177"/>
+                <line x1="126" y1="190" x2="194" y2="190"/>
+              </g>
+              <!-- Foreground Wooden Posts -->
+              <rect x="128" y="160" width="7" height="26" rx="2" fill="#6b4426"/>
+              <rect x="185" y="160" width="7" height="26" rx="2" fill="#6b4426"/>
+            </g>
+
+            <!-- Glowing Lantern on Pier -->
+            <g class="anim-lantern-glow">
+              <circle cx="128" cy="117" r="14" fill="#fde047" opacity="0.38"/>
+              <rect x="124" y="112" width="8" height="10" rx="2" fill="#fef08a" stroke="#78350f" stroke-width="1.2"/>
+              <!-- Hanging Post Lantern Right -->
+              <path d="M196 122 L196 98 L188 98" fill="none" stroke="#5c3a21" stroke-width="2.2"/>
+              <circle cx="188" cy="105" r="13" fill="#fde047" opacity="0.35"/>
+              <rect x="185" y="101" width="6" height="8" rx="1.5" fill="#fef08a" stroke="#78350f" stroke-width="1.1"/>
+            </g>
+
+            <!-- Wooden Rowboat (Left) -->
+            <g>
+              <path d="M58 164 Q85 180 118 164 L112 178 Q85 188 64 176 Z" fill="#854d27" stroke="#451a03" stroke-width="1.3"/>
+              <ellipse cx="88" cy="164" rx="29" ry="7" fill="#b47b49" stroke="#5c3a21" stroke-width="1.2"/>
+              <circle cx="88" cy="163" r="6" fill="#fde047" opacity="0.7" class="anim-lantern-glow"/>
+              <line x1="76" y1="166" x2="54" y2="184" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- Lily Pads & Pink Lotus Flowers (Right) -->
+            <g>
+              <ellipse cx="236" cy="176" rx="15" ry="6" fill="#4d7c0f"/>
+              <ellipse cx="262" cy="166" rx="12" ry="5" fill="#65a30d"/>
+              <!-- Lotus Flower -->
+              <path d="M236 174 L228 167 L233 171 L236 164 L239 171 L244 167 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="0.6"/>
+              <circle cx="236" cy="171" r="2.2" fill="#facc15"/>
+              <!-- Fireflies -->
+              <circle cx="222" cy="160" r="2" fill="#fef08a" class="anim-twinkle"/>
+              <circle cx="250" cy="154" r="1.8" fill="#fef08a" class="anim-twinkle-slow"/>
+            </g>
+          </svg>`;
+
+        /* 3. MOUNTAIN — Majestic warm-reddish snow-capped peaks & pine foothills */
+        case 'mountain':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#60a5fa"/>
+                <stop offset="65%" stop-color="#bae6fd"/>
+                <stop offset="100%" stop-color="#f0f9ff"/>
+              </linearGradient>
+              <linearGradient id="${u}rockL" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fb923c"/>
+                <stop offset="55%" stop-color="#c2410c"/>
+                <stop offset="100%" stop-color="#7c2d12"/>
+              </linearGradient>
+              <linearGradient id="${u}rockR" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#9a3412"/>
+                <stop offset="100%" stop-color="#431407"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="200" fill="url(#${u}sky)"/>
+
+            <!-- Fluffy Clouds -->
+            <g fill="#ffffff" opacity="0.9">
+              <ellipse cx="64" cy="42" rx="28" ry="11"/>
+              <ellipse cx="82" cy="36" rx="18" ry="10"/>
+              <ellipse cx="264" cy="48" rx="26" ry="10"/>
+            </g>
+
+            <!-- Back Left Peak -->
+            <polygon points="36,166 112,34 172,166" fill="url(#${u}rockL)" stroke="#431407" stroke-width="1.5"/>
+            <polygon points="112,34 172,166 122,166" fill="url(#${u}rockR)" opacity="0.55"/>
+            <polygon points="112,34 94,68 106,63 114,72 124,62 132,68" fill="#ffffff"/>
+
+            <!-- Back Right Peak -->
+            <polygon points="186,166 238,60 296,166" fill="url(#${u}rockL)" stroke="#431407" stroke-width="1.5"/>
+            <polygon points="238,60 296,166 246,166" fill="url(#${u}rockR)" opacity="0.55"/>
+            <polygon points="238,60 223,88 234,83 242,91 251,85" fill="#ffffff"/>
+
+            <!-- Main Tall Center Peak -->
+            <polygon points="88,172 174,16 258,172" fill="url(#${u}rockL)" stroke="#431407" stroke-width="1.8"/>
+            <polygon points="174,16 258,172 182,172" fill="url(#${u}rockR)" opacity="0.62"/>
+            <!-- Crisp Snow Cap -->
+            <polygon points="174,16 144,70 158,64 168,78 180,66 192,76 204,70" fill="#ffffff"/>
+            <polygon points="174,16 180,66 192,76 204,70" fill="#e0f2fe"/>
+
+            <!-- Pine Trees & Rolling Green Foothills -->
+            <path d="M0 164 Q85 142 165 162 Q245 140 320 162 L320 200 L0 200 Z" fill="#65a30d"/>
+            <path d="M0 176 Q105 158 190 176 Q265 162 320 174 L320 200 L0 200 Z" fill="#16a34a"/>
+
+            <!-- Pine Silhouettes -->
+            <g fill="#14532d">
+              <polygon points="62,164 74,132 86,164"/>
+              <polygon points="86,168 98,138 110,168"/>
+              <polygon points="212,165 224,134 236,165"/>
+              <polygon points="236,164 248,128 260,164"/>
+            </g>
+          </svg>`;
+
+        /* 4. FOREST — Lush woodland with friendly bear, fox, deer & tall trees */
+        case 'forest':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#a7f3d0"/>
+                <stop offset="100%" stop-color="#ecfccb"/>
+              </linearGradient>
+              <linearGradient id="${u}meadow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#84cc16"/>
+                <stop offset="100%" stop-color="#4d7c0f"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="200" fill="url(#${u}sky)"/>
+
+            <!-- Background Forest Canopy -->
+            <g fill="#65a30d" opacity="0.65">
+              <circle cx="55" cy="60" r="46"/>
+              <circle cx="135" cy="48" r="52"/>
+              <circle cx="220" cy="54" r="50"/>
+              <circle cx="285" cy="62" r="44"/>
+            </g>
+
+            <!-- Pine Trees -->
+            <g fill="#15803d">
+              <polygon points="48,144 74,78 100,144"/>
+              <polygon points="56,115 74,66 92,115"/>
+              <polygon points="205,146 232,80 258,146"/>
+              <polygon points="214,116 232,68 250,116"/>
+            </g>
+
+            <!-- Framing Big Trees Left & Right -->
+            <rect x="6" y="45" width="18" height="128" fill="#854d0e"/>
+            <circle cx="24" cy="34" r="42" fill="#166534"/>
+            <rect x="290" y="38" width="22" height="138" fill="#854d0e"/>
+            <circle cx="294" cy="30" r="46" fill="#166534"/>
+
+            <!-- Green Meadow Floor -->
+            <path d="M0 138 Q160 124 320 138 L320 200 L0 200 Z" fill="url(#${u}meadow)"/>
+
+            <!-- Tree Stump & Cute Brown Bear -->
+            <path d="M162 162 L176 142 L212 142 L226 164 Z" fill="#b45309"/>
+            <ellipse cx="194" cy="142" rx="18" ry="6" fill="#fde68a"/>
+            <!-- Bear Body & Head -->
+            <ellipse cx="190" cy="130" rx="19" ry="15" fill="#92400e"/>
+            <circle cx="198" cy="112" r="14" fill="#92400e"/>
+            <circle cx="187" cy="101" r="4.5" fill="#92400e"/>
+            <circle cx="209" cy="101" r="4.5" fill="#92400e"/>
+            <ellipse cx="198" cy="116" rx="6" ry="4.5" fill="#fde68a"/>
+            <circle cx="198" cy="114" r="2" fill="#292524"/>
+            <circle cx="193" cy="109" r="1.8" fill="#1c1917"/>
+            <circle cx="203" cy="109" r="1.8" fill="#1c1917"/>
+
+            <!-- Cute Orange Fox (Bottom Left) -->
+            <g>
+              <ellipse cx="70" cy="168" rx="12" ry="14" fill="#ea580c"/>
+              <polygon points="58,154 70,144 82,154 70,164" fill="#f97316"/>
+              <polygon points="60,150 63,140 68,148" fill="#ea580c"/>
+              <polygon points="80,150 77,140 72,148" fill="#ea580c"/>
+              <ellipse cx="70" cy="171" rx="6" ry="8" fill="#fff7ed"/>
+              <circle cx="66" cy="153" r="1.5" fill="#1c1917"/>
+              <circle cx="74" cy="153" r="1.5" fill="#1c1917"/>
+              <circle cx="70" cy="158" r="1.8" fill="#1c1917"/>
+            </g>
+
+            <!-- Cute Spotted Fawn (Center) -->
+            <g>
+              <ellipse cx="136" cy="174" rx="17" ry="10" fill="#b45309"/>
+              <circle cx="122" cy="159" r="9" fill="#d97706"/>
+              <ellipse cx="114" cy="151" rx="3" ry="6" transform="rotate(-25 114 151)" fill="#b45309"/>
+              <ellipse cx="130" cy="151" rx="3" ry="6" transform="rotate(25 130 151)" fill="#b45309"/>
+              <circle cx="133" cy="171" r="1.6" fill="#fef3c7"/>
+              <circle cx="141" cy="173" r="1.6" fill="#fef3c7"/>
+              <circle cx="147" cy="171" r="1.4" fill="#fef3c7"/>
+              <circle cx="119" cy="158" r="1.6" fill="#1c1917"/>
+              <circle cx="125" cy="158" r="1.6" fill="#1c1917"/>
+            </g>
+
+            <!-- Cute Rabbit (Bottom Right) -->
+            <g>
+              <ellipse cx="256" cy="166" rx="14" ry="10" fill="#c2410c"/>
+              <circle cx="266" cy="156" r="8" fill="#d97706"/>
+              <ellipse cx="265" cy="142" rx="3" ry="9" fill="#b45309"/>
+              <ellipse cx="271" cy="143" rx="3" ry="8" fill="#b45309"/>
+            </g>
+
+            <!-- Forest Mushrooms & Flowers -->
+            <g>
+              <rect x="34" y="166" width="5" height="9" fill="#fef3c7"/>
+              <path d="M27 167 Q36.5 154 46 167 Z" fill="#ef4444"/>
+              <circle cx="34" cy="162" r="1.4" fill="#ffffff"/>
+              <circle cx="40" cy="164" r="1.3" fill="#ffffff"/>
+              <circle cx="104" cy="174" r="3" fill="#f472b6"/>
+              <circle cx="174" cy="178" r="3" fill="#ffffff"/>
+              <circle cx="215" cy="176" r="3" fill="#fde047"/>
+            </g>
+          </svg>`;
+
+        /* 5. ISLAND — Tropical golden sandy island with palm trees & turquoise waves */
+        case 'island':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="65%" stop-color="#a5f3fc"/>
+                <stop offset="100%" stop-color="#ecfeff"/>
+              </linearGradient>
+              <linearGradient id="${u}sea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0284c7"/>
+                <stop offset="50%" stop-color="#06b6d4"/>
+                <stop offset="100%" stop-color="#2dd4bf"/>
+              </linearGradient>
+              <linearGradient id="${u}sand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="106" fill="url(#${u}sky)"/>
+            <!-- Soft Clouds -->
+            <g fill="#ffffff" opacity="0.88">
+              <ellipse cx="145" cy="34" rx="26" ry="11"/>
+              <ellipse cx="242" cy="48" rx="30" ry="12"/>
+              <ellipse cx="78" cy="54" rx="22" ry="9"/>
+            </g>
+
+            <!-- Turquoise Sea -->
+            <rect y="106" width="320" height="94" fill="url(#${u}sea)"/>
+
+            <!-- Golden Sandy Island Mound -->
+            <path d="M46 138 Q100 108 164 114 Q230 108 278 138 Q228 158 162 152 Q98 160 46 138 Z" fill="url(#${u}sand)"/>
+            <ellipse cx="162" cy="122" rx="68" ry="15" fill="#15803d"/>
+            <ellipse cx="145" cy="126" rx="44" ry="12" fill="#22c55e"/>
+
+            <!-- Palm Trees -->
+            <!-- Center Tall Palm -->
+            <path d="M162 126 Q160 88 166 56" fill="none" stroke="#92400e" stroke-width="6" stroke-linecap="round"/>
+            <g fill="#16a34a">
+              <path d="M166 56 Q135 42 122 58 Q144 56 166 56 Z"/>
+              <path d="M166 56 Q196 40 212 58 Q190 56 166 56 Z"/>
+              <path d="M166 56 Q142 26 156 20 Q165 36 166 56 Z"/>
+              <path d="M166 56 Q190 26 178 20 Q170 36 166 56 Z"/>
+              <path d="M166 56 Q138 68 132 82 Q152 72 166 56 Z"/>
+              <path d="M166 56 Q194 68 200 82 Q180 72 166 56 Z"/>
+            </g>
+
+            <!-- Left Leaning Palm -->
+            <path d="M122 128 Q112 104 94 88" fill="none" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
+            <g fill="#15803d">
+              <path d="M94 88 Q68 82 62 96 Q78 92 94 88 Z"/>
+              <path d="M94 88 Q84 68 102 68 Q99 78 94 88 Z"/>
+              <path d="M94 88 Q114 76 122 90 Q108 88 94 88 Z"/>
+            </g>
+
+            <!-- Right Leaning Palm -->
+            <path d="M204 128 Q214 104 230 88" fill="none" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
+            <g fill="#15803d">
+              <path d="M230 88 Q254 80 262 96 Q244 92 230 88 Z"/>
+              <path d="M230 88 Q238 68 220 70 Q226 79 230 88 Z"/>
+              <path d="M230 88 Q210 78 204 92 Q216 88 230 88 Z"/>
+            </g>
+
+            <!-- Gentle White Wave Ripples -->
+            <g fill="none" stroke="#ecfeff" stroke-width="2" stroke-linecap="round" opacity="0.8">
+              <path d="M32 142 Q46 138 60 144"/>
+              <path d="M116 174 Q142 168 168 174"/>
+              <path d="M210 166 Q234 160 258 166"/>
+              <path d="M62 184 Q88 178 112 184"/>
+              <path d="M242 186 Q266 180 290 186"/>
+            </g>
+          </svg>`;
+
+        /* 6. HILL — Bright rolling sunlit green hills, bushes, flowers & fluttering butterfly */
+        case 'hill':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#e0f2fe"/>
+              </linearGradient>
+              <radialGradient id="${u}mainHill" cx="50%" cy="22%" r="72%">
+                <stop offset="0%" stop-color="#bef264"/>
+                <stop offset="55%" stop-color="#65a30d"/>
+                <stop offset="100%" stop-color="#15803d"/>
+              </radialGradient>
+            </defs>
+
+            <rect width="320" height="200" fill="url(#${u}sky)"/>
+
+            <!-- Fluffy Clouds -->
+            <g fill="#ffffff" opacity="0.92">
+              <circle cx="38" cy="34" r="22"/>
+              <circle cx="64" cy="38" r="18"/>
+              <circle cx="282" cy="32" r="22"/>
+              <circle cx="256" cy="40" r="16"/>
+            </g>
+
+            <!-- Back Rolling Hills -->
+            <path d="M-10 130 Q58 34 134 128 Z" fill="#a3e635"/>
+            <path d="M126 132 Q212 14 330 124 L330 155 L126 155 Z" fill="#84cc16"/>
+
+            <!-- Mid Lush Bushes Row -->
+            <g fill="#16a34a">
+              <circle cx="72" cy="116" r="18"/>
+              <circle cx="104" cy="112" r="20"/>
+              <circle cx="158" cy="106" r="20"/>
+              <circle cx="212" cy="110" r="22"/>
+              <circle cx="246" cy="118" r="18"/>
+            </g>
+
+            <!-- Foreground Sunlit Hill -->
+            <path d="M-12 152 Q160 66 332 152 L332 200 L-12 200 Z" fill="url(#${u}mainHill)"/>
+
+            <!-- Colorful Meadow Flowers -->
+            <g>
+              <circle cx="66" cy="148" r="5" fill="#fb7185"/><circle cx="66" cy="148" r="2" fill="#fde047"/>
+              <circle cx="122" cy="128" r="4" fill="#f472b6"/><circle cx="122" cy="128" r="1.6" fill="#fde047"/>
+              <circle cx="192" cy="134" r="4.5" fill="#fb923c"/><circle cx="192" cy="134" r="1.8" fill="#fef08a"/>
+              <circle cx="258" cy="156" r="5.5" fill="#f43f5e"/><circle cx="258" cy="156" r="2.2" fill="#fde047"/>
+              <circle cx="152" cy="166" r="4" fill="#ffffff"/><circle cx="152" cy="166" r="1.8" fill="#facc15"/>
+            </g>
+
+            <!-- Fluttering Pink Butterfly -->
+            <g class="anim-butterfly">
+              <ellipse cx="238" cy="84" rx="8" ry="5" transform="rotate(-25 238 84)" fill="#f472b6"/>
+              <ellipse cx="247" cy="86" rx="8" ry="5" transform="rotate(25 247 86)" fill="#ec4899"/>
+              <line x1="242" y1="81" x2="243" y2="91" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/>
+            </g>
+          </svg>`;
+
+        /* 7. FIELD — Golden farmland rows, hay bales, daisies & sunny sky */
+        case 'field':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#93c5fd"/>
+                <stop offset="100%" stop-color="#e0f2fe"/>
+              </linearGradient>
+              <linearGradient id="${u}wheat" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="60%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="90" fill="url(#${u}sky)"/>
+            <!-- Clouds & Distant Blue Hills -->
+            <path d="M55 75 Q95 26 145 75 Z M190 75 Q235 28 282 75 Z" fill="#ffffff" opacity="0.85"/>
+            <path d="M40 82 Q125 36 210 82 Z" fill="#94a3b8" opacity="0.7"/>
+
+            <!-- Left Green Pasture & Trees -->
+            <path d="M0 78 Q92 64 178 88 L178 124 L0 124 Z" fill="#84cc16"/>
+            <ellipse cx="48" cy="54" rx="12" ry="22" transform="rotate(14 48 54)" fill="#166534"/>
+            <rect x="44" y="72" width="4" height="14" fill="#78350f"/>
+            <ellipse cx="66" cy="64" rx="8" ry="15" transform="rotate(18 66 64)" fill="#15803d"/>
+
+            <!-- Right Dark Green Crop Hill + Golden Hay Bales -->
+            <path d="M120 96 Q230 56 320 74 L320 130 L120 130 Z" fill="#3f6212"/>
+            <g stroke="#365314" stroke-width="2" opacity="0.5">
+              <line x1="165" y1="84" x2="195" y2="120"/>
+              <line x1="198" y1="78" x2="232" y2="120"/>
+              <line x1="234" y1="74" x2="270" y2="120"/>
+            </g>
+            <!-- Hay Bales -->
+            <rect x="242" y="64" width="24" height="16" rx="6" fill="#fbbf24" stroke="#d97706" stroke-width="1"/>
+            <rect x="260" y="60" width="20" height="14" rx="5" fill="#fde047" stroke="#d97706" stroke-width="1"/>
+
+            <!-- Center Orange Plowed Field -->
+            <path d="M0 106 Q165 82 320 104 L320 156 L0 156 Z" fill="#f97316"/>
+            <g stroke="#c2410c" stroke-width="2.2" opacity="0.6">
+              <line x1="35" y1="104" x2="95" y2="138"/>
+              <line x1="65" y1="101" x2="128" y2="138"/>
+              <line x1="95" y1="99" x2="160" y2="138"/>
+              <line x1="125" y1="98" x2="190" y2="138"/>
+            </g>
+
+            <!-- Foreground Golden Wheat Field -->
+            <path d="M0 138 Q125 130 220 118 Q280 110 320 116 L320 200 L0 200 Z" fill="url(#${u}wheat)"/>
+            <path d="M188 200 Q255 152 320 136 L320 200 Z" fill="#65a30d"/>
+
+            <!-- Foreground White Daisies -->
+            <g>
+              <g transform="translate(274 148)">
+                <ellipse rx="14" ry="4" fill="#fef9c3"/><ellipse rx="4" ry="14" fill="#fef9c3"/>
+                <ellipse rx="12" ry="4" transform="rotate(45)" fill="#fef9c3"/>
+                <ellipse rx="12" ry="4" transform="rotate(-45)" fill="#fef9c3"/>
+                <circle r="4.5" fill="#60a5fa"/>
+              </g>
+              <g transform="translate(248 176) scale(0.75)">
+                <ellipse rx="14" ry="4" fill="#fef9c3"/><ellipse rx="4" ry="14" fill="#fef9c3"/>
+                <ellipse rx="12" ry="4" transform="rotate(45)" fill="#fef9c3"/>
+                <circle r="4.5" fill="#60a5fa"/>
+              </g>
+            </g>
+          </svg>`;
+
+        /* 8. WATERFALL — Sparkling tropical waterfall cascading into turquoise pool */
+        case 'waterfall':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#e0f2fe"/>
+              </linearGradient>
+              <linearGradient id="${u}fall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#e0f2fe"/>
+                <stop offset="45%" stop-color="#67e8f9"/>
+                <stop offset="100%" stop-color="#22d3ee"/>
+              </linearGradient>
+              <linearGradient id="${u}pool" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#67e8f9"/>
+                <stop offset="60%" stop-color="#06b6d4"/>
+                <stop offset="100%" stop-color="#0e7490"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="120" fill="url(#${u}sky)"/>
+            <ellipse cx="195" cy="40" rx="34" ry="16" fill="#ffffff" opacity="0.9"/>
+
+            <!-- Rocky Cliffs Left & Right -->
+            <path d="M0 78 L112 72 L132 142 L0 150 Z" fill="#64748b"/>
+            <path d="M180 68 L320 62 L320 154 L172 142 Z" fill="#475569"/>
+            <!-- Mossy Cliff Tops -->
+            <path d="M0 68 Q62 56 122 76 L112 86 L0 86 Z" fill="#4ade80"/>
+            <path d="M174 72 Q238 46 320 66 L320 82 L176 82 Z" fill="#22c55e"/>
+
+            <!-- Flowing Waterfall Stream -->
+            <path d="M126 74 L170 74 L178 148 L122 148 Z" fill="url(#${u}fall)"/>
+            <g stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.85" class="anim-waterfall">
+              <line x1="138" y1="78" x2="136" y2="146"/>
+              <line x1="150" y1="76" x2="150" y2="146"/>
+              <line x1="162" y1="78" x2="164" y2="146"/>
+            </g>
+
+            <!-- Turquoise Pool -->
+            <rect y="144" width="320" height="56" fill="url(#${u}pool)"/>
+            <!-- Mist Foam at Waterfall Base -->
+            <g fill="#ffffff" opacity="0.9">
+              <ellipse cx="150" cy="148" rx="38" ry="8"/>
+              <ellipse cx="132" cy="150" rx="16" ry="5"/>
+              <ellipse cx="168" cy="150" rx="16" ry="5"/>
+            </g>
+
+            <!-- Foreground Rocks & Jungle Framing Trees -->
+            <ellipse cx="58" cy="176" rx="44" ry="20" fill="#475569"/>
+            <ellipse cx="268" cy="178" rx="46" ry="22" fill="#334155"/>
+            <path d="M0 0 L42 0 L24 166 L0 166 Z" fill="#1e293b"/>
+            <path d="M294 0 L320 0 L320 168 L286 168 Z" fill="#1e293b"/>
+            <!-- Lush Jungle Leaves -->
+            <g fill="#15803d">
+              <ellipse cx="46" cy="126" rx="32" ry="12" transform="rotate(-18 46 126)"/>
+              <ellipse cx="272" cy="138" rx="34" ry="12" transform="rotate(20 272 138)"/>
+              <circle cx="52" cy="16" r="34"/>
+              <circle cx="266" cy="18" r="32"/>
+            </g>
+          </svg>`;
+
+        /* 9. CAVE — Warm orange-brown rocky cave arch with stalactites & bright valley view */
+        case 'cave':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#fef9c3"/>
+              </linearGradient>
+              <linearGradient id="${u}rockOuter" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7c2d12"/>
+                <stop offset="55%" stop-color="#c2410c"/>
+                <stop offset="100%" stop-color="#431407"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Bright Scenic Valley Visible Through Cave Arch -->
+            <rect width="320" height="200" fill="url(#${u}sky)"/>
+            <ellipse cx="195" cy="74" rx="28" ry="11" fill="#ffffff" opacity="0.88"/>
+            <polygon points="88,140 156,88 225,140" fill="#60a5fa"/>
+            <polygon points="154,142 214,98 265,142" fill="#93c5fd"/>
+            <path d="M68 144 Q160 116 254 144 L254 190 L68 190 Z" fill="#16a34a"/>
+            <path d="M84 156 Q160 144 238 158 L238 190 L84 190 Z" fill="#84cc16"/>
+            <!-- Birch Tree Inside Opening -->
+            <rect x="94" y="88" width="5" height="62" fill="#f8fafc" transform="rotate(6 94 88)"/>
+            <ellipse cx="110" cy="88" rx="18" ry="26" fill="#65a30d"/>
+
+            <!-- Cave Arch Cutout Frame -->
+            <path
+              d="M0 0 H320 V200 H0 Z M160 44 C104 44 74 86 76 138 C78 164 108 178 160 178 C212 178 242 164 244 138 C246 86 216 44 160 44 Z"
+              fill="url(#${u}rockOuter)"
+              fill-rule="evenodd"
+            />
+
+            <!-- Warm Lit Inner Cave Rim -->
+            <path
+              d="M160 40 C98 40 66 84 68 140 C70 168 106 182 160 182 C214 182 250 168 252 140 C254 84 222 40 160 40 Z"
+              fill="none"
+              stroke="#fb923c"
+              stroke-width="10"
+              opacity="0.72"
+            />
+
+            <!-- Hanging Stalactites -->
+            <g fill="#7c2d12">
+              <polygon points="48,0 76,0 64,62"/>
+              <polygon points="118,0 144,0 132,44"/>
+              <polygon points="184,0 212,0 198,42"/>
+              <polygon points="244,0 278,0 262,56"/>
+            </g>
+
+            <!-- Cave Floor Rocks -->
+            <g fill="#451a03">
+              <ellipse cx="42" cy="186" rx="16" ry="8"/>
+              <ellipse cx="78" cy="182" rx="12" ry="7"/>
+              <ellipse cx="272" cy="184" rx="18" ry="8"/>
+            </g>
+          </svg>`;
+
+        /* 10. DESERT — Sunset desert with golden dunes, mesas & saguaro cacti */
+        case 'desert':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ea580c"/>
+                <stop offset="55%" stop-color="#fb923c"/>
+                <stop offset="100%" stop-color="#fde047"/>
+              </linearGradient>
+              <linearGradient id="${u}dune" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#92400e"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="145" fill="url(#${u}sky)"/>
+            <!-- Glowing Setting Sun -->
+            <circle cx="176" cy="116" r="30" fill="#fffbeb" opacity="0.92"/>
+            <circle cx="176" cy="116" r="44" fill="#fde047" opacity="0.32"/>
+
+            <!-- Desert Mesas -->
+            <polygon points="54,132 70,96 106,96 122,132" fill="#9a3412"/>
+            <polygon points="218,132 232,102 266,102 282,132" fill="#9a3412"/>
+
+            <!-- Sand Dunes -->
+            <path d="M0 136 Q84 114 176 138 Q254 120 320 138 L320 200 L0 200 Z" fill="#d97706"/>
+            <path d="M0 156 Q110 136 225 162 Q280 152 320 160 L320 200 L0 200 Z" fill="url(#${u}dune)"/>
+
+            <!-- Saguaro Cacti -->
+            <g fill="#15803d" stroke="#14532d" stroke-width="1.2">
+              <!-- Left Tall Cactus -->
+              <rect x="44" y="88" width="12" height="72" rx="6"/>
+              <path d="M44 124 H34 Q30 124 30 118 V104 Q30 100 34 100 Q38 100 38 104 V116 H44 Z"/>
+              <path d="M56 116 H66 Q70 116 70 110 V96 Q70 92 66 92 Q62 92 62 96 V108 H56 Z"/>
+              <!-- Right Cactus -->
+              <rect x="252" y="102" width="10" height="58" rx="5"/>
+              <path d="M252 130 H243 Q240 130 240 126 V116 Q240 113 243 113 Q246 113 246 116 V124 H252 Z"/>
+              <path d="M262 124 H271 Q274 124 274 120 V110 Q274 107 271 107 Q268 107 268 110 V118 H262 Z"/>
+            </g>
+          </svg>`;
+
+        /* 11. COUNTRYSIDE — Red barn, windmill, cows, fence & green meadow */
+        case 'countryside':
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#e0f2fe"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="122" fill="url(#${u}sky)"/>
+            <ellipse cx="242" cy="36" rx="30" ry="12" fill="#ffffff" opacity="0.9"/>
+
+            <!-- Green Hills -->
+            <path d="M0 116 Q105 90 212 114 Q276 102 320 112 L320 200 L0 200 Z" fill="#65a30d"/>
+            <path d="M0 144 Q165 124 320 148 L320 200 L0 200 Z" fill="#4d7c0f"/>
+
+            <!-- Red Country Barn -->
+            <polygon points="34,126 34,88 64,68 94,88 94,126" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.4"/>
+            <polygon points="28,90 64,64 100,90 92,90 64,71 36,90" fill="#7f1d1d"/>
+            <rect x="52" y="102" width="24" height="24" fill="#991b1b" stroke="#ffffff" stroke-width="2"/>
+            <line x1="52" y1="102" x2="76" y2="126" stroke="#ffffff" stroke-width="1.6"/>
+            <line x1="76" y1="102" x2="52" y2="126" stroke="#ffffff" stroke-width="1.6"/>
+
+            <!-- Windmill -->
+            <polygon points="118,126 124,78 130,78 136,126" fill="#94a3b8"/>
+            <g stroke="#475569" stroke-width="2.2">
+              <line x1="127" y1="62" x2="127" y2="94"/>
+              <line x1="111" y1="78" x2="143" y2="78"/>
+            </g>
+            <circle cx="127" cy="78" r="4" fill="#cbd5e1"/>
+
+            <!-- Big Green Tree -->
+            <rect x="246" y="106" width="12" height="36" fill="#78350f"/>
+            <circle cx="252" cy="86" r="28" fill="#16a34a"/>
+            <circle cx="234" cy="96" r="18" fill="#22c55e"/>
+            <circle cx="270" cy="94" r="18" fill="#15803d"/>
+
+            <!-- Cute Spotted Cow -->
+            <g>
+              <rect x="164" y="142" width="26" height="15" rx="5" fill="#ffffff" stroke="#334155" stroke-width="1"/>
+              <circle cx="174" cy="148" r="4" fill="#1e293b"/>
+              <circle cx="184" cy="151" r="3" fill="#1e293b"/>
+              <circle cx="160" cy="144" r="6" fill="#ffffff" stroke="#334155" stroke-width="1"/>
+              <rect x="166" y="156" width="3" height="8" fill="#334155"/>
+              <rect x="184" y="156" width="3" height="8" fill="#334155"/>
+            </g>
+
+            <!-- Wooden Fence -->
+            <g stroke="#b45309" stroke-width="3">
+              <line x1="12" y1="164" x2="132" y2="164"/>
+              <line x1="12" y1="176" x2="132" y2="176"/>
+              <line x1="24" y1="154" x2="24" y2="188"/>
+              <line x1="56" y1="154" x2="56" y2="188"/>
+              <line x1="88" y1="154" x2="88" y2="188"/>
+              <line x1="120" y1="154" x2="120" y2="188"/>
+            </g>
+          </svg>`;
+
+        /* 12. LAND — Open green ground with cottages, calm stream & colorful trees */
+        case 'land':
+        default:
+          return `
+          <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#e0f2fe"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="320" height="114" fill="url(#${u}sky)"/>
+            <ellipse cx="145" cy="36" rx="28" ry="11" fill="#ffffff" opacity="0.9"/>
+
+            <!-- Open Wide Green Land -->
+            <path d="M0 112 Q160 98 320 112 L320 200 L0 200 Z" fill="#84cc16"/>
+            <path d="M0 142 Q125 130 320 146 L320 200 L0 200 Z" fill="#65a30d"/>
+
+            <!-- Gentle Stream Curve -->
+            <path d="M0 156 Q90 140 165 164 Q230 184 320 172 L320 200 L0 200 Z" fill="#38bdf8" opacity="0.88"/>
+            <path d="M0 164 Q90 148 165 172 Q230 192 320 180" fill="none" stroke="#e0f2fe" stroke-width="2" opacity="0.7"/>
+
+            <!-- Cozy Small Cottages (Right) -->
+            <g>
+              <rect x="206" y="108" width="28" height="22" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+              <polygon points="200,110 220,92 240,110" fill="#d97706"/>
+              <rect x="216" y="118" width="8" height="12" fill="#78350f"/>
+
+              <rect x="248" y="102" width="32" height="26" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+              <polygon points="242,104 264,84 286,104" fill="#ea580c"/>
+              <rect x="260" y="114" width="8" height="14" fill="#78350f"/>
+            </g>
+
+            <!-- Colorful Trees (Left) -->
+            <rect x="44" y="108" width="8" height="32" fill="#78350f"/>
+            <circle cx="48" cy="96" r="22" fill="#16a34a"/>
+            <circle cx="32" cy="102" r="14" fill="#f97316"/>
+            <circle cx="62" cy="92" r="12" fill="#facc15"/>
+
+            <rect x="86" y="116" width="6" height="24" fill="#78350f"/>
+            <circle cx="89" cy="108" r="15" fill="#22c55e"/>
+          </svg>`;
+      }
+    }
+
+    /* =====================================================================
+       E. ZOOM LIGHTBOX MODAL LOGIC
+    ===================================================================== */
+    function openCardZoom(pageKey, itemId, ev) {
+      if (ev) ev.stopPropagation();
+
+      let svgKey = 'earth';
+      let title = 'معاينة الصورة';
+      let wordToSpeak = null;
+
+      if (pageKey === 'p1') {
+        const item = P1_ITEMS.find(x => x.id === itemId);
+        if (!item) return;
+        svgKey = item.svgKey;
+        const solvedCorrect = showFeedback() && state.p1Answers[item.id] === item.word;
+        title = solvedCorrect ? `صورة رقم ${item.id} — ${item.word}` : `صورة رقم ${item.id} — ما اسم هذه الصورة؟`;
+        wordToSpeak = solvedCorrect ? item.word : null;
+      } else if (pageKey === 'p2') {
+        const q = P2_QUESTIONS.find(x => x.id === itemId);
+        if (!q) return;
+        svgKey = q.svgKey;
+        const solvedCorrect = showFeedback() && state.p2Answers[q.id] === q.answer;
+        title = solvedCorrect ? `سؤال ${q.id} — ${q.answer}` : `الصورة التوضيحية للسؤال ${q.id}`;
+        wordToSpeak = solvedCorrect ? q.answer : null;
+      } else if (pageKey === 'p3') {
+        const w = P3_WORDS.find(x => x.id === itemId);
+        if (!w) return;
+        svgKey = w.svgKey;
+        title = `${w.id}. ${w.word}`;
+        wordToSpeak = w.word;
+      } else if (pageKey === 'p4') {
+        const item = P4_ITEMS.find(x => x.id === itemId);
+        if (!item) return;
+        svgKey = item.svgKey;
+        const ans = (state.p4Answers[item.id] || '').toLowerCase();
+        const solvedCorrect = showFeedback() && ans === item.missing.toLowerCase();
+        title = solvedCorrect ? `${item.word}` : `صورة الكلمة رقم ${item.id}`;
+        wordToSpeak = solvedCorrect ? item.word : null;
+      }
+
+      state.zoomScale = 1;
+      state.zoomWordToSpeak = wordToSpeak;
+
+      const modal = document.getElementById('zoomModal');
+      const titleEl = document.getElementById('zoomModalTitle');
+      const wrapEl = document.getElementById('zoomArtworkWrap');
+      const speakBtn = document.getElementById('zoomSpeakBtn');
+
+      titleEl.textContent = title;
+      wrapEl.innerHTML = getNatureSvg(svgKey);
+      wrapEl.style.transform = 'scale(1)';
+      document.getElementById('zoomLevelLabel').textContent = '100%';
+
+      if (wordToSpeak) {
+        speakBtn.classList.remove('hidden');
+        speakBtn.onclick = () => speakText(wordToSpeak);
+      } else {
+        speakBtn.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      playTone('pop');
+    }
+
+    function adjustZoom(delta) {
+      state.zoomScale = Math.min(2.2, Math.max(0.6, Number((state.zoomScale + delta).toFixed(2))));
+      document.getElementById('zoomArtworkWrap').style.transform = `scale(${state.zoomScale})`;
+      document.getElementById('zoomLevelLabel').textContent = `${Math.round(state.zoomScale * 100)}%`;
+    }
+
+    function resetZoomLevel() {
+      state.zoomScale = 1;
+      document.getElementById('zoomArtworkWrap').style.transform = 'scale(1)';
+      document.getElementById('zoomLevelLabel').textContent = '100%';
+    }
+
+    function closeZoomModal() {
+      const modal = document.getElementById('zoomModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* =====================================================================
+       F. PAGE 1: DRAG & DROP / CLICK WORD UNDER IMAGE
+    ===================================================================== */
+    function renderPage1() {
+      const bankEl = document.getElementById('p1WordBank');
+      const gridEl = document.getElementById('p1CardsGrid');
+      const remBadge = document.getElementById('p1RemainingBadge');
+      if (!bankEl || !gridEl) return;
+
+      const usedWords = new Set(Object.values(state.p1Answers));
+      const remainingCount = P1_ITEMS.length - usedWords.size;
+      remBadge.textContent = `المتبقي: ${remainingCount}`;
+
+      // Render Word Bank
+      bankEl.innerHTML = P1_BANK_ORDER.map(id => {
+        const item = P1_ITEMS.find(x => x.id === id);
+        const isUsed = usedWords.has(item.word);
+        const isSelected = state.p1SelectedWord === item.word;
+
+        if (isUsed) {
+          return `
+            <span class="font-en font-extrabold text-sm px-3.5 py-1.5 rounded-xl border-2 border-dashed border-slate-200 text-slate-300 bg-slate-50/70">
+              ${item.word}
+            </span>
+          `;
+        }
+
+        return `
+          <button
+            type="button"
+            draggable="true"
+            ondragstart="onP1DragStart(event, '${item.word}')"
+            onclick="onP1BankClick('${item.word}')"
+            class="group font-en font-black text-lg sm:text-xl px-4 py-1.5 rounded-xl border-2 ${item.chipColor} shadow-sm hover:shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-grab active:cursor-grabbing ${isSelected ? 'selected-chip' : ''}"
+          >
+            <span class="text-xs opacity-50">⋮⋮</span>
+            <span>${item.word}</span>
+            <span
+              onclick="speakText('${item.word}', event)"
+              title="نطق الكلمة"
+              class="w-6 h-6 rounded-full bg-white/85 text-teal-700 hover:bg-white flex items-center justify-center shadow-sm"
+            >
+              ${speakerIconSvg('w-3.5 h-3.5')}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      const fb = showFeedback();
+
+      // Render 12 Image Cards (LTR: 1 is Top-Left)
+      gridEl.innerHTML = P1_ITEMS.map(item => {
+        const placed = state.p1Answers[item.id] || '';
+        const isCorrect = placed === item.word;
+
+        let slotClass = 'border-2 border-dashed border-slate-300 bg-slate-50/80 text-slate-400 hover:border-teal-400 hover:bg-teal-50/40';
+        let statusMark = '';
+
+        if (placed) {
+          if (fb) {
+            if (isCorrect) {
+              slotClass = 'border-2 border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm';
+              statusMark = '<span class="text-emerald-600 font-black">✓</span>';
+            } else {
+              slotClass = 'border-2 border-rose-500 bg-rose-50 text-rose-800 shadow-sm';
+              statusMark = '<span class="text-rose-600 font-black">✕</span>';
+            }
+          } else {
+            slotClass = 'border-2 border-sky-400 bg-sky-50 text-sky-900 shadow-sm';
+          }
+        }
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow p-2.5 flex flex-col gap-2.5">
+            <!-- Illustration Area -->
+            <div
+              onclick="openCardZoom('p1', ${item.id}, event)"
+              class="nature-art-card relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 cursor-zoom-in group"
+              title="اضغط لتكبير الصورة"
+            >
+              ${getNatureSvg(item.svgKey)}
+
+              <!-- Number Badge (Top-Left) -->
+              <span class="gold-num-badge absolute top-2 left-2 w-8 h-8 rounded-full font-en font-black text-sm flex items-center justify-center">
+                ${item.id}
+              </span>
+
+              <!-- Zoom Icon Button (Top-Right) -->
+              <button
+                type="button"
+                onclick="openCardZoom('p1', ${item.id}, event)"
+                title="تكبير الصورة"
+                aria-label="تكبير الصورة رقم ${item.id}"
+                class="zoom-badge-btn absolute top-2 right-2 w-8 h-8 rounded-xl bg-white/95 text-teal-700 border border-teal-100 shadow-md flex items-center justify-center hover:bg-teal-600 hover:text-white transition-colors"
+              >
+                ${zoomIconSvg('w-4 h-4')}
+              </button>
+            </div>
+
+            <!-- Drop / Click Target Slot -->
+            <div
+              id="p1-slot-${item.id}"
+              ondragover="onP1DragOver(event)"
+              ondragleave="onP1DragLeave(event)"
+              ondrop="onP1Drop(event, ${item.id})"
+              onclick="onP1SlotClick(${item.id})"
+              class="w-full min-h-[46px] rounded-xl px-3 py-2 flex items-center justify-center gap-2 cursor-pointer transition-all ${slotClass}"
+            >
+              ${placed ? `
+                ${statusMark}
+                <span class="font-en font-black text-lg sm:text-xl">${placed}</span>
+                <button
+                  type="button"
+                  onclick="speakText('${placed}', event)"
+                  title="استمع"
+                  class="w-6 h-6 rounded-full bg-white/80 text-teal-700 hover:bg-white flex items-center justify-center"
+                >
+                  ${speakerIconSvg('w-3.5 h-3.5')}
+                </button>
+                <button
+                  type="button"
+                  onclick="removeP1Answer(${item.id}, event)"
+                  title="إزالة الكلمة"
+                  class="w-6 h-6 rounded-full bg-white/80 text-slate-500 hover:text-rose-600 hover:bg-white text-xs font-black flex items-center justify-center"
+                >
+                  ✕
+                </button>
+              ` : `
+                <span class="text-xs sm:text-sm font-bold text-slate-400">اسحب الكلمة هنا</span>
+              `}
+            </div>
+
+            ${fb && (isCorrect || state.examGraded) ? `
+              <div dir="rtl" class="ar-reveal rounded-xl bg-emerald-50/90 border border-emerald-200 px-2.5 py-1 text-center text-xs sm:text-sm font-extrabold text-emerald-800">
+                🌐 المعنى: <span class="text-emerald-700">${item.ar}</span>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function onP1DragStart(ev, word) {
+      ev.dataTransfer.setData('text/plain', word);
+      state.p1SelectedWord = word;
+    }
+
+    function onP1DragOver(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.add('drag-over-slot');
+    }
+
+    function onP1DragLeave(ev) {
+      ev.currentTarget.classList.remove('drag-over-slot');
+    }
+
+    function onP1Drop(ev, cardId) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('drag-over-slot');
+      const word = ev.dataTransfer.getData('text/plain') || state.p1SelectedWord;
+      if (word) placeP1Word(cardId, word);
+    }
+
+    function onP1BankClick(word) {
+      state.p1SelectedWord = (state.p1SelectedWord === word) ? null : word;
+      playTone('pop');
+      speakText(word);
+      renderPage1();
+    }
+
+    function onP1SlotClick(cardId) {
+      if (state.p1SelectedWord) {
+        placeP1Word(cardId, state.p1SelectedWord);
+      } else if (state.p1Answers[cardId]) {
+        removeP1Answer(cardId);
+      } else {
+        showToast('اختر كلمة من بنك الكلمات أولاً أو اسحبها إلى هنا ✨');
+      }
+    }
+
+    function placeP1Word(cardId, word) {
+      // Remove word from any other card if already placed
+      Object.keys(state.p1Answers).forEach(k => {
+        if (state.p1Answers[k] === word) delete state.p1Answers[k];
+      });
+      state.p1Answers[cardId] = word;
+      state.p1SelectedWord = null;
+
+      const item = P1_ITEMS.find(x => x.id === cardId);
+      if (showFeedback()) {
+        playTone(item && item.word === word ? 'correct' : 'wrong');
+      } else {
+        playTone('pop');
+      }
+      renderPage1();
+      updateAllMetrics();
+    }
+
+    function removeP1Answer(cardId, ev) {
+      if (ev) ev.stopPropagation();
+      delete state.p1Answers[cardId];
+      playTone('pop');
+      renderPage1();
+      updateAllMetrics();
+    }
+
+    /* =====================================================================
+       G. PAGE 2: CHOOSE THE CORRECT ANSWER (CENTERED IMAGES + SINGLE-LINE)
+    ===================================================================== */
+    function renderPage2() {
+      const gridEl = document.getElementById('p2QuestionsGrid');
+      const statusEl = document.getElementById('p2StatusPill');
+      if (!gridEl) return;
+
+      const doneCount = Object.keys(state.p2Answers).length;
+      if (statusEl) statusEl.textContent = `${doneCount} / ${P2_QUESTIONS.length} مكتمل`;
+
+      const fb = showFeedback();
+
+      gridEl.innerHTML = P2_QUESTIONS.map(q => {
+        const chosen = state.p2Answers[q.id] || '';
+        const isCorrect = chosen === q.answer;
+
+        let blankClass = 'border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400';
+        if (chosen) {
+          if (fb) {
+            blankClass = isCorrect
+              ? 'border-2 border-emerald-500 bg-emerald-100 text-emerald-800'
+              : 'border-2 border-rose-500 bg-rose-100 text-rose-800';
+          } else {
+            blankClass = 'border-2 border-sky-400 bg-sky-100 text-sky-900';
+          }
+        }
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow p-3.5 sm:p-4 flex flex-col justify-between gap-3.5">
+            <!-- Top Row (Explicit LTR): Badge + Icon (Left), Centered Zoomable Image (Center), Speaker (Right) -->
+            <div dir="ltr" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <div class="justify-self-start flex items-center gap-1.5">
+                <span class="w-8 h-8 rounded-xl bg-teal-600 text-white font-en font-black text-sm flex items-center justify-center shadow-sm shrink-0">
+                  ${q.id}
+                </span>
+                <span class="text-lg leading-none" aria-hidden="true">${q.icon}</span>
+              </div>
+
+              <!-- Centered Zoomable Thumbnail -->
+              <div
+                onclick="openCardZoom('p2', ${q.id}, event)"
+                class="nature-art-card justify-self-center relative w-28 h-16 sm:w-36 sm:h-20 rounded-xl overflow-hidden border-2 border-slate-200/90 bg-slate-100 shadow-sm hover:shadow-md cursor-zoom-in transition-shadow shrink-0"
+                title="تكبير الصورة التوضيحية"
+              >
+                ${getNatureSvg(q.svgKey)}
+                <span class="zoom-badge-btn absolute bottom-1 right-1 w-6 h-6 rounded-lg bg-white/95 text-teal-700 border border-teal-100 flex items-center justify-center shadow-sm">
+                  ${zoomIconSvg('w-3.5 h-3.5')}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onclick="speakP2Sentence(${q.id}, event)"
+                title="استمع للجملة"
+                class="justify-self-end w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 hover:bg-teal-100 flex items-center justify-center transition-colors shrink-0"
+                aria-label="استمع للجملة رقم ${q.id}"
+              >
+                ${speakerIconSvg('w-4 h-4')}
+              </button>
+            </div>
+
+            <!-- Single-Line Auto-Fit English Sentence with Dynamic Blank -->
+            <div class="w-full overflow-hidden text-center py-0.5" dir="ltr">
+              <span
+                class="single-line-fit inline-block font-en font-extrabold text-slate-700 leading-snug text-center whitespace-nowrap"
+                data-max-font="20"
+                data-min-font="11"
+              >${q.before} <span class="inline-block min-w-[4em] text-center px-2 py-0.5 mx-1 rounded-lg font-black transition-all ${blankClass}">${chosen || '_____'}</span> ${q.after}</span>
+            </div>
+
+            <!-- Arabic Translation Shown Automatically After Solving -->
+            ${((chosen && fb) || state.examGraded) ? (
+              (isCorrect || state.examGraded) ? `
+                <div dir="rtl" class="ar-reveal rounded-xl bg-emerald-50/95 border border-emerald-200 px-3 py-2 text-center text-xs sm:text-sm font-bold text-emerald-900 leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
+                  <span class="shrink-0">🌐</span>
+                  <span>${q.arBefore} <span class="inline-block px-2 py-0.5 mx-0.5 rounded-lg bg-emerald-600 text-white font-black">${q.arAnswer}</span>${q.arAfter}</span>
+                </div>
+              ` : `
+                <div dir="rtl" class="ar-reveal rounded-xl bg-amber-50/95 border border-amber-200 px-3 py-2 text-center text-xs sm:text-sm font-bold text-amber-900 leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
+                  <span class="shrink-0">💡</span>
+                  <span>${q.arBefore} <span class="inline-block px-2 py-0.5 mx-0.5 rounded-lg bg-rose-100 text-rose-700 border border-rose-300 font-black">_____</span>${q.arAfter}</span>
+                </div>
+              `
+            ) : ''}
+
+            <!-- Choice Buttons -->
+            <div class="grid grid-cols-2 gap-2.5" dir="ltr">
+              ${q.options.map((opt, oi) => {
+                const isSelected = chosen === opt;
+                let btnStyle = 'bg-white border-2 border-slate-200 text-slate-700 hover:border-teal-400 hover:bg-teal-50/40';
+                if (isSelected) {
+                  if (fb) {
+                    btnStyle = (opt === q.answer)
+                      ? 'bg-emerald-500 border-2 border-emerald-600 text-white shadow-md shadow-emerald-200'
+                      : 'bg-rose-500 border-2 border-rose-600 text-white shadow-md shadow-rose-200';
+                  } else {
+                    btnStyle = 'bg-sky-500 border-2 border-sky-600 text-white shadow-md';
+                  }
+                } else if (fb && state.examGraded && opt === q.answer) {
+                  btnStyle = 'bg-emerald-50 border-2 border-emerald-400 text-emerald-800';
+                }
+
+                return `
+                  <button
+                    type="button"
+                    onclick="onP2Choose(${q.id}, ${oi})"
+                    class="font-en font-extrabold text-lg sm:text-xl py-2.5 px-3 rounded-xl whitespace-nowrap transition-all active:scale-95 ${btnStyle}"
+                  >
+                    ${opt}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      requestAnimationFrame(() => fitSingleLineTexts(document.getElementById('page-2')));
+    }
+
+    function onP2Choose(qId, optIndex) {
+      const q = P2_QUESTIONS.find(x => x.id === qId);
+      if (!q) return;
+      const opt = q.options[optIndex];
+      state.p2Answers[qId] = opt;
+
+      if (showFeedback()) {
+        playTone(opt === q.answer ? 'correct' : 'wrong');
+      } else {
+        playTone('pop');
+      }
+      renderPage2();
+      updateAllMetrics();
+    }
+
+    function speakP2Sentence(qId, ev) {
+      if (ev) ev.stopPropagation();
+      const q = P2_QUESTIONS.find(x => x.id === qId);
+      if (!q) return;
+      const chosen = state.p2Answers[qId] || 'blank';
+      speakText(`${q.before} ${chosen}${q.after}`);
+    }
+
+    /* =====================================================================
+       H. PAGE 3: MATCH WORD TO DESCRIPTION (LEFT: WORDS #1..6, RIGHT: a..f)
+    ===================================================================== */
+    function renderPage3() {
+      const wordsCol = document.getElementById('p3WordsCol');
+      const descsCol = document.getElementById('p3DescsCol');
+      const statusEl = document.getElementById('p3StatusPill');
+      if (!wordsCol || !descsCol) return;
+
+      const matchedCount = Object.keys(state.p3Matches).length;
+      if (statusEl) statusEl.textContent = `${matchedCount} / ${P3_WORDS.length} موصول`;
+
+      const fb = showFeedback();
+
+      // Build Reverse Map: descId -> wordId
+      const descToWord = {};
+      Object.entries(state.p3Matches).forEach(([wId, dId]) => {
+        descToWord[dId] = Number(wId);
+      });
+
+      // Words Column (LEFT, Number #1 at Top-Left)
+      wordsCol.innerHTML = P3_WORDS.map(item => {
+        const matchedDescId = state.p3Matches[item.id];
+        const isSel = state.p3SelectedWordId === item.id;
+        const isCorrect = matchedDescId === item.correctDesc;
+
+        let extraCls = '';
+        if (isSel) extraCls = 'ring-2 ring-teal-500 ring-offset-2 scale-[1.015]';
+        if (matchedDescId && fb) {
+          extraCls += isCorrect ? ' bg-emerald-50/75' : ' bg-rose-50/75';
+        }
+
+        const dotFill = matchedDescId ? item.stroke : '#ffffff';
+
+        return `
+          <div
+            id="p3-word-card-${item.id}"
+            dir="ltr"
+            onclick="onP3WordClick(${item.id})"
+            class="relative bg-white rounded-2xl border-2 ${item.border} p-2.5 sm:p-3.5 pr-4 sm:pr-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-2 ${extraCls}"
+          >
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+              <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${item.badgeBg} text-white font-en font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-sm">
+                ${item.id}
+              </span>
+
+              <!-- Zoomable Illustration Thumbnail -->
+              <div
+                onclick="openCardZoom('p3', ${item.id}, event)"
+                class="nature-art-card relative w-12 h-9 sm:w-16 sm:h-11 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0 cursor-zoom-in"
+                title="تكبير صورة ${item.word}"
+              >
+                ${getNatureSvg(item.svgKey)}
+                <span class="zoom-badge-btn absolute bottom-0.5 right-0.5 w-4 h-4 rounded bg-white/95 text-teal-700 flex items-center justify-center shadow-sm">
+                  ${zoomIconSvg('w-2.5 h-2.5')}
+                </span>
+              </div>
+
+              <div class="min-w-0 flex-1 overflow-hidden text-left">
+                <span
+                  class="single-line-fit inline-block font-en font-black text-slate-800 leading-tight whitespace-nowrap"
+                  data-max-font="25"
+                  data-min-font="13"
+                >${item.word}</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="speakText('${item.word}', event)"
+              title="نطق الكلمة"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-slate-100 text-slate-600 hover:bg-teal-100 hover:text-teal-700 flex items-center justify-center shrink-0 transition-colors"
+              aria-label="استمع لكلمة ${item.word}"
+            >
+              ${speakerIconSvg('w-4 h-4')}
+            </button>
+
+            <!-- Right-Edge Connector Dot -->
+            <button
+              id="p3-wdot-${item.id}"
+              type="button"
+              onpointerdown="startP3Drag(event, ${item.id})"
+              title="اسحب للتوصيل"
+              aria-label="نقطة توصيل الكلمة ${item.word}"
+              style="border-color: ${item.stroke}; background-color: ${dotFill};"
+              class="match-dot absolute -right-3 top-1/2 -translate-y-1/2 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] shadow-sm cursor-crosshair ${isSel ? 'dot-active' : ''}"
+            ></button>
+          </div>
+        `;
+      }).join('');
+
+      // Descriptions Column (RIGHT)
+      descsCol.innerHTML = P3_DESCRIPTIONS.map((desc, dIdx) => {
+        const linkedWordId = descToWord[desc.id];
+        const linkedWord = linkedWordId ? P3_WORDS.find(w => w.id === linkedWordId) : null;
+        const isCorrect = linkedWord ? linkedWord.correctDesc === desc.id : false;
+
+        let cardCls = 'border-slate-200 bg-white hover:border-indigo-300';
+        let dotBorder = '#94a3b8';
+        let dotFill = '#ffffff';
+
+        if (linkedWord) {
+          dotBorder = linkedWord.stroke;
+          dotFill = linkedWord.stroke;
+          if (fb) {
+            cardCls = isCorrect ? 'border-emerald-400 bg-emerald-50/75' : 'border-rose-400 bg-rose-50/75';
+          } else {
+            cardCls = 'border-sky-400 bg-sky-50/60';
+          }
+        }
+
+        return `
+          <div
+            id="p3-desc-card-${desc.id}"
+            data-desc-id="${desc.id}"
+            dir="ltr"
+            onclick="onP3DescClick('${desc.id}')"
+            class="relative rounded-2xl border-2 ${cardCls} p-2.5 sm:p-3.5 pl-4 sm:pl-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-2"
+          >
+            <!-- Left-Edge Connector Dot -->
+            <span
+              id="p3-ddot-${desc.id}"
+              style="border-color: ${dotBorder}; background-color: ${dotFill};"
+              class="match-dot absolute -left-3 top-1/2 -translate-y-1/2 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] shadow-sm"
+            ></span>
+
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+              <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-600 text-white font-en font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-sm">
+                ${desc.id}
+              </span>
+              <div class="min-w-0 flex-1 overflow-hidden text-left">
+                <span
+                  class="single-line-fit inline-block font-en font-extrabold text-slate-700 leading-snug text-left whitespace-nowrap"
+                  data-max-font="21"
+                  data-min-font="11"
+                >${desc.text}</span>
+                ${fb && ((linkedWord && isCorrect) || state.examGraded) ? `
+                  <div dir="rtl" class="ar-reveal text-xs sm:text-sm font-bold text-emerald-700 mt-1 text-right">
+                    🌐 ${desc.ar}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="speakText(P3_DESCRIPTIONS[${dIdx}].text, event)"
+              title="استمع للتعريف"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 flex items-center justify-center shrink-0 transition-colors"
+              aria-label="استمع للتعريف ${desc.id}"
+            >
+              ${speakerIconSvg('w-4 h-4')}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      requestAnimationFrame(() => {
+        fitSingleLineTexts(document.getElementById('page-3'));
+        drawP3Lines();
+      });
+    }
+
+    function onP3WordClick(wordId) {
+      if (state.p3SelectedWordId === wordId) {
+        // Clicking an already-selected word clears its match if connected, or deselects
+        if (state.p3Matches[wordId]) {
+          delete state.p3Matches[wordId];
+          updateAllMetrics();
+        }
+        state.p3SelectedWordId = null;
+      } else {
+        state.p3SelectedWordId = wordId;
+      }
+      playTone('pop');
+      renderPage3();
+    }
+
+    function onP3DescClick(descId) {
+      if (state.p3SelectedWordId) {
+        connectP3Pair(state.p3SelectedWordId, descId);
+      } else {
+        // If clicking a connected description with no word selected, disconnect it
+        const existingWord = Object.keys(state.p3Matches).find(wId => state.p3Matches[wId] === descId);
+        if (existingWord) {
+          delete state.p3Matches[existingWord];
+          playTone('pop');
+          renderPage3();
+          updateAllMetrics();
+        } else {
+          showToast('انقر على كلمة من العمود الأيسر أولاً أو اسحب خطاً منها 🔗');
+        }
+      }
+    }
+
+    function connectP3Pair(wordId, descId) {
+      // Ensure 1-to-1 mapping
+      Object.keys(state.p3Matches).forEach(k => {
+        if (state.p3Matches[k] === descId) delete state.p3Matches[k];
+      });
+      state.p3Matches[wordId] = descId;
+      state.p3SelectedWordId = null;
+
+      const wordObj = P3_WORDS.find(w => w.id === wordId);
+      if (showFeedback()) {
+        playTone(wordObj && wordObj.correctDesc === descId ? 'correct' : 'wrong');
+      } else {
+        playTone('pop');
+      }
+      renderPage3();
+      updateAllMetrics();
+    }
+
+    function startP3Drag(ev, wordId) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      const arena = document.getElementById('p3MatchArena');
+      if (!arena) return;
+
+      const rect = arena.getBoundingClientRect();
+      state.p3SelectedWordId = wordId;
+      state.p3Drag = {
+        wordId,
+        x: ev.clientX - rect.left,
+        y: ev.clientY - rect.top
+      };
+
+      const onMove = (moveEv) => {
+        if (!state.p3Drag) return;
+        const r = arena.getBoundingClientRect();
+        state.p3Drag.x = moveEv.clientX - r.left;
+        state.p3Drag.y = moveEv.clientY - r.top;
+        drawP3Lines();
+      };
+
+      const onUp = (upEv) => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+
+        const targetEl = document.elementFromPoint(upEv.clientX, upEv.clientY);
+        const descCard = targetEl ? targetEl.closest('[data-desc-id]') : null;
+        const draggedWordId = state.p3Drag ? state.p3Drag.wordId : null;
+        state.p3Drag = null;
+
+        if (descCard && draggedWordId) {
+          connectP3Pair(draggedWordId, descCard.dataset.descId);
+        } else {
+          drawP3Lines();
+        }
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      drawP3Lines();
+    }
+
+    function drawP3Lines() {
+      const svg = document.getElementById('p3LinesSvg');
+      const arena = document.getElementById('p3MatchArena');
+      if (!svg || !arena) return;
+
+      const arenaRect = arena.getBoundingClientRect();
+      if (arenaRect.width === 0 || arenaRect.height === 0) return;
+
+      svg.setAttribute('viewBox', `0 0 ${arenaRect.width} ${arenaRect.height}`);
+      const fb = showFeedback();
+      let pathsHtml = '';
+
+      // Draw Saved Connections
+      Object.entries(state.p3Matches).forEach(([wIdStr, descId]) => {
+        const wId = Number(wIdStr);
+        const wDot = document.getElementById(`p3-wdot-${wId}`);
+        const dDot = document.getElementById(`p3-ddot-${descId}`);
+        const wordObj = P3_WORDS.find(w => w.id === wId);
+        if (!wDot || !dDot || !wordObj) return;
+
+        const wr = wDot.getBoundingClientRect();
+        const dr = dDot.getBoundingClientRect();
+
+        const x1 = wr.left + wr.width / 2 - arenaRect.left;
+        const y1 = wr.top + wr.height / 2 - arenaRect.top;
+        const x2 = dr.left + dr.width / 2 - arenaRect.left;
+        const y2 = dr.top + dr.height / 2 - arenaRect.top;
+        const dx = Math.max(28, Math.abs(x2 - x1) * 0.48);
+
+        let color = wordObj.stroke;
+        if (fb) {
+          color = (wordObj.correctDesc === descId) ? '#10b981' : '#f43f5e';
+        }
+
+        pathsHtml += `
+          <path
+            d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}"
+            fill="none"
+            stroke="${color}"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            opacity="0.92"
+          />
+          <circle cx="${x1}" cy="${y1}" r="4" fill="${color}" />
+          <circle cx="${x2}" cy="${y2}" r="4" fill="${color}" />
+        `;
+      });
+
+      // Draw Active Live Drag Preview Line
+      if (state.p3Drag) {
+        const wDot = document.getElementById(`p3-wdot-${state.p3Drag.wordId}`);
+        const wordObj = P3_WORDS.find(w => w.id === state.p3Drag.wordId);
+        if (wDot && wordObj) {
+          const wr = wDot.getBoundingClientRect();
+          const x1 = wr.left + wr.width / 2 - arenaRect.left;
+          const y1 = wr.top + wr.height / 2 - arenaRect.top;
+          const x2 = state.p3Drag.x;
+          const y2 = state.p3Drag.y;
+          const dx = Math.max(24, Math.abs(x2 - x1) * 0.45);
+
+          pathsHtml += `
+            <path
+              d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}"
+              fill="none"
+              stroke="${wordObj.stroke}"
+              stroke-width="3.2"
+              stroke-dasharray="7 5"
+              stroke-linecap="round"
+            />
+          `;
+        }
+      }
+
+      svg.innerHTML = pathsHtml;
+    }
+
+    /* =====================================================================
+       I. PAGE 4: WRITE THE MISSING LETTER (12 MAGNETIC LETTERS + KEYBOARD)
+    ===================================================================== */
+    function renderPage4(focusItemId = null) {
+      const bankEl = document.getElementById('p4LetterBank');
+      const gridEl = document.getElementById('p4CardsGrid');
+      const remBadge = document.getElementById('p4RemainingBadge');
+      if (!bankEl || !gridEl) return;
+
+      // Count how many letters from bank are currently used
+      const usedCounts = {};
+      Object.values(state.p4Answers).forEach(ch => {
+        if (ch) {
+          const low = ch.toLowerCase();
+          usedCounts[low] = (usedCounts[low] || 0) + 1;
+        }
+      });
+
+      const filledCount = Object.values(state.p4Answers).filter(Boolean).length;
+      remBadge.textContent = `المتبقي: ${P4_ITEMS.length - filledCount}`;
+
+      // Render Magnetic Letter Tiles
+      const tempUsed = { ...usedCounts };
+      bankEl.innerHTML = P4_BANK_LETTERS.map(tile => {
+        let isUsed = false;
+        if (tempUsed[tile.letter] > 0) {
+          isUsed = true;
+          tempUsed[tile.letter]--;
+        }
+        const isSel = state.p4SelectedLetter === tile.letter && !isUsed;
+
+        if (isUsed) {
+          return `
+            <span class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-slate-300 font-en font-black text-lg flex items-center justify-center">
+              ${tile.letter}
+            </span>
+          `;
+        }
+
+        return `
+          <button
+            type="button"
+            draggable="true"
+            ondragstart="onP4DragStart(event, '${tile.letter}')"
+            onclick="onP4TileClick('${tile.letter}')"
+            class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl border-2 ${tile.style} font-en font-black text-xl sm:text-2xl flex items-center justify-center shadow-sm hover:shadow-md active:scale-95 transition-all cursor-grab active:cursor-grabbing ${isSel ? 'selected-chip' : ''}"
+          >
+            ${tile.letter}
+          </button>
+        `;
+      }).join('');
+
+      const fb = showFeedback();
+
+      // Render 12 Word Cards (LTR: Card #1 Top-Left)
+      gridEl.innerHTML = P4_ITEMS.map(item => {
+        const val = state.p4Answers[item.id] || '';
+        const isCorrect = val.toLowerCase() === item.missing.toLowerCase();
+
+        let inputStyle = 'border-2 border-dashed border-teal-400 bg-teal-50/50 text-teal-900 focus:border-teal-600 focus:bg-white';
+        let cardBorder = 'border-slate-200 bg-white';
+
+        if (val) {
+          if (fb) {
+            if (isCorrect) {
+              inputStyle = 'border-2 border-emerald-500 bg-emerald-100 text-emerald-800';
+              cardBorder = 'border-emerald-300 bg-emerald-50/40';
+            } else {
+              inputStyle = 'border-2 border-rose-500 bg-rose-100 text-rose-800';
+              cardBorder = 'border-rose-300 bg-rose-50/40';
+            }
+          } else {
+            inputStyle = 'border-2 border-sky-400 bg-sky-100 text-sky-900';
+            cardBorder = 'border-sky-300 bg-sky-50/30';
+          }
+        }
+
+        return `
+          <article
+            ondragover="onP4DragOver(event)"
+            ondragleave="onP4DragLeave(event)"
+            ondrop="onP4Drop(event, ${item.id})"
+            onclick="onP4CardClick(${item.id})"
+            class="rounded-2xl border-2 ${cardBorder} p-2.5 sm:p-3 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-2.5"
+          >
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <!-- Zoomable Illustration Thumbnail -->
+              <div
+                onclick="openCardZoom('p4', ${item.id}, event)"
+                class="nature-art-card relative w-14 h-11 sm:w-16 sm:h-12 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 cursor-zoom-in shadow-sm"
+                title="تكبير الصورة"
+              >
+                ${getNatureSvg(item.svgKey)}
+                <span class="zoom-badge-btn absolute bottom-0.5 right-0.5 w-4 h-4 rounded bg-white/95 text-teal-700 flex items-center justify-center shadow-sm">
+                  ${zoomIconSvg('w-2.5 h-2.5')}
+                </span>
+              </div>
+
+              <!-- Word with Missing Letter Input (Single-Line) -->
+              <div class="min-w-0 flex-1 overflow-hidden text-left">
+                <div
+                  class="single-line-fit inline-flex items-center whitespace-nowrap font-en font-black text-slate-800 tracking-wide"
+                  data-max-font="24"
+                  data-min-font="14"
+                >
+                  <span>${item.prefix}</span>
+                  <input
+                    id="p4-input-${item.id}"
+                    type="text"
+                    maxlength="1"
+                    autocomplete="off"
+                    spellcheck="false"
+                    value="${val}"
+                    oninput="onP4Input(event, ${item.id})"
+                    onkeydown="onP4KeyDown(event, ${item.id})"
+                    onclick="onP4InputClick(event, ${item.id})"
+                    aria-label="الحرف الناقص في الكلمة رقم ${item.id}"
+                    class="w-9 h-10 sm:w-10 sm:h-11 mx-0.5 rounded-lg text-center font-en font-black text-xl sm:text-2xl lowercase outline-none transition-all ${inputStyle}"
+                  />
+                  <span>${item.suffix}</span>
+                </div>
+                ${fb && (isCorrect || state.examGraded) ? `
+                  <div dir="rtl" class="ar-reveal text-xs font-extrabold text-emerald-700 mt-0.5 text-right">
+                    🌐 ${item.ar}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Speak Word Button -->
+            <button
+              type="button"
+              onclick="speakText('${item.word}', event)"
+              title="استمع للكلمة"
+              class="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 hover:bg-teal-100 flex items-center justify-center shrink-0 transition-colors"
+              aria-label="استمع للكلمة رقم ${item.id}"
+            >
+              ${speakerIconSvg('w-4 h-4')}
+            </button>
+          </article>
+        `;
+      }).join('');
+
+      requestAnimationFrame(() => fitSingleLineTexts(document.getElementById('page-4')));
+
+      if (focusItemId) {
+        const nextInp = document.getElementById(`p4-input-${focusItemId}`);
+        if (nextInp) nextInp.focus();
+      }
+    }
+
+    function onP4DragStart(ev, letter) {
+      ev.dataTransfer.setData('text/plain', letter);
+      state.p4SelectedLetter = letter;
+    }
+
+    function onP4DragOver(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.add('drag-over-slot');
+    }
+
+    function onP4DragLeave(ev) {
+      ev.currentTarget.classList.remove('drag-over-slot');
+    }
+
+    function onP4Drop(ev, itemId) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('drag-over-slot');
+      const letter = (ev.dataTransfer.getData('text/plain') || state.p4SelectedLetter || '').trim().slice(0, 1).toLowerCase();
+      if (/^[a-z]$/.test(letter)) {
+        setP4Answer(itemId, letter, false);
+      }
+    }
+
+    function onP4TileClick(letter) {
+      state.p4SelectedLetter = (state.p4SelectedLetter === letter) ? null : letter;
+      playTone('pop');
+      renderPage4();
+    }
+
+    function onP4CardClick(itemId) {
+      if (state.p4SelectedLetter) {
+        setP4Answer(itemId, state.p4SelectedLetter, false);
+      }
+    }
+
+    function onP4InputClick(ev, itemId) {
+      ev.stopPropagation();
+      if (state.p4SelectedLetter) {
+        setP4Answer(itemId, state.p4SelectedLetter, false);
+      } else {
+        ev.target.select();
+      }
+    }
+
+    function onP4Input(ev, itemId) {
+      const raw = ev.target.value.replace(/[^a-zA-Z]/g, '').slice(-1).toLowerCase();
+      setP4Answer(itemId, raw, true);
+    }
+
+    function onP4KeyDown(ev, itemId) {
+      if (ev.key === 'Backspace' && !ev.target.value) {
+        const prev = document.getElementById(`p4-input-${itemId - 1}`);
+        if (prev) prev.focus();
+      } else if (/^[a-zA-Z]$/.test(ev.key) && ev.target.value) {
+        // Direct overwrite when typing over an existing character
+        ev.preventDefault();
+        setP4Answer(itemId, ev.key.toLowerCase(), true);
+      }
+    }
+
+    function setP4Answer(itemId, char, fromKeyboard) {
+      if (char) {
+        state.p4Answers[itemId] = char;
+      } else {
+        delete state.p4Answers[itemId];
+      }
+      state.p4SelectedLetter = null;
+
+      const item = P4_ITEMS.find(x => x.id === itemId);
+      if (char) {
+        if (showFeedback()) {
+          playTone(item && item.missing.toLowerCase() === char ? 'correct' : 'wrong');
+        } else {
+          playTone('pop');
+        }
+      }
+
+      let nextFocus = null;
+      if (fromKeyboard && char) {
+        const nextEmpty = P4_ITEMS.find(x => x.id > itemId && !state.p4Answers[x.id]);
+        nextFocus = nextEmpty ? nextEmpty.id : (itemId < P4_ITEMS.length ? itemId + 1 : itemId);
+      } else if (fromKeyboard) {
+        nextFocus = itemId;
+      }
+
+      renderPage4(nextFocus);
+      updateAllMetrics();
+    }
+
+    /* =====================================================================
+       J. SINGLE-LINE AUTO-FIT & FLIPBOOK NAVIGATION
+    ===================================================================== */
+    function fitSingleLineTexts(rootEl) {
+      const container = rootEl || document.getElementById(`page-${state.page}`);
+      if (!container) return;
+
+      const els = container.querySelectorAll('.single-line-fit');
+      els.forEach(el => {
+        const parent = el.parentElement;
+        if (!parent || parent.clientWidth === 0) return;
+
+        const maxFont = Number(el.dataset.maxFont) || 20;
+        const minFont = Number(el.dataset.minFont) || 11;
+        const availWidth = parent.clientWidth - 2;
+
+        // Start at full target size; shrink ONLY if intrinsic inline content truly overflows
+        let size = maxFont;
+        el.style.fontSize = `${size}px`;
+
+        if (el.scrollWidth > availWidth && availWidth > 0) {
+          size = Math.max(minFont, Math.floor(size * (availWidth / el.scrollWidth) * 10) / 10);
+          el.style.fontSize = `${size}px`;
+
+          let guard = 0;
+          while (el.scrollWidth > availWidth && size > minFont && guard < 18) {
+            size = Math.max(minFont, Number((size - 0.5).toFixed(1)));
+            el.style.fontSize = `${size}px`;
+            guard++;
+          }
+        }
+      });
+    }
+
+    function goToPage(targetPage) {
+      if (targetPage < 1 || targetPage > 4) return;
+      const oldPage = state.page;
+      const direction = targetPage >= oldPage ? 'next' : 'prev';
+
+      if (targetPage !== oldPage) {
+        playTone('flip');
+      }
+
+      state.page = targetPage;
+
+      // Toggle Page Panels
+      for (let i = 1; i <= 4; i++) {
+        const panel = document.getElementById(`page-${i}`);
+        if (!panel) continue;
+        if (i === targetPage) {
+          panel.classList.remove('hidden');
+          panel.classList.add('flex');
+        } else {
+          panel.classList.add('hidden');
+          panel.classList.remove('flex');
+        }
+      }
+
+      // Trigger 3D Flip Animation on Paper
+      if (targetPage !== oldPage) {
+        const paper = document.getElementById('bookPaper');
+        paper.classList.remove('anim-flip-next', 'anim-flip-prev');
+        void paper.offsetWidth;
+        paper.classList.add(direction === 'next' ? 'anim-flip-next' : 'anim-flip-prev');
+      }
+
+      // Render Active Page
+      if (state.page === 1) renderPage1();
+      if (state.page === 2) {
+        renderPage2();
+        setTimeout(() => fitSingleLineTexts(document.getElementById('page-2')), 120);
+      }
+      if (state.page === 3) {
+        renderPage3();
+        setTimeout(() => {
+          fitSingleLineTexts(document.getElementById('page-3'));
+          drawP3Lines();
+        }, 120);
+        setTimeout(() => {
+          fitSingleLineTexts(document.getElementById('page-3'));
+          drawP3Lines();
+        }, 540);
+      }
+      if (state.page === 4) renderPage4();
+
+      updateNavigationUI();
+      updateAllMetrics();
+    }
+
+    function nextPage() {
+      if (state.page < 4) goToPage(state.page + 1);
+    }
+
+    function prevPage() {
+      if (state.page > 1) goToPage(state.page - 1);
+    }
+
+    function updateNavigationUI() {
+      // Folder Tabs
+      for (let i = 1; i <= 4; i++) {
+        const tab = document.getElementById(`tab-btn-${i}`);
+        const badge = document.getElementById(`tab-badge-${i}`);
+        const dot = document.getElementById(`dot-page-${i}`);
+        const active = (i === state.page);
+
+        if (tab) {
+          tab.classList.toggle('folder-tab-active', active);
+          tab.classList.toggle('folder-tab-inactive', !active);
+        }
+        if (badge) {
+          badge.className = active
+            ? 'font-en text-[11px] font-black px-2 py-0.5 rounded-full bg-white/20 text-white shrink-0'
+            : 'font-en text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0';
+        }
+        if (dot) {
+          dot.className = active
+            ? 'w-8 h-8 rounded-lg font-en font-black text-xs bg-teal-600 text-white shadow-sm transition-all scale-105'
+            : 'w-8 h-8 rounded-lg font-en font-black text-xs bg-white text-slate-600 border border-slate-200 hover:bg-teal-50 transition-all';
+        }
+      }
+
+      // Prev / Next Buttons & Curled Corners
+      const isFirst = state.page === 1;
+      const isLast = state.page === 4;
+      document.getElementById('btnPrevPage').disabled = isFirst;
+      document.getElementById('cornerPrevBtn').disabled = isFirst;
+      document.getElementById('btnNextPage').disabled = isLast;
+      document.getElementById('cornerNextBtn').disabled = isLast;
+    }
+
+    /* =====================================================================
+       K. SCORING, MODES, TIMER, RESET & TOAST
+    ===================================================================== */
+    function computeScores() {
+      let p1Correct = 0;
+      P1_ITEMS.forEach(item => {
+        if (state.p1Answers[item.id] === item.word) p1Correct++;
+      });
+
+      let p2Correct = 0;
+      P2_QUESTIONS.forEach(q => {
+        if (state.p2Answers[q.id] === q.answer) p2Correct++;
+      });
+
+      let p3Correct = 0;
+      P3_WORDS.forEach(w => {
+        if (state.p3Matches[w.id] === w.correctDesc) p3Correct++;
+      });
+
+      let p4Correct = 0;
+      P4_ITEMS.forEach(item => {
+        const ans = (state.p4Answers[item.id] || '').toLowerCase();
+        if (ans === item.missing.toLowerCase()) p4Correct++;
+      });
+
+      const p1Done = Object.keys(state.p1Answers).length;
+      const p2Done = Object.keys(state.p2Answers).length;
+      const p3Done = Object.keys(state.p3Matches).length;
+      const p4Done = Object.values(state.p4Answers).filter(Boolean).length;
+
+      return {
+        p1Correct, p2Correct, p3Correct, p4Correct,
+        p1Done, p2Done, p3Done, p4Done,
+        totalCorrect: p1Correct + p2Correct + p3Correct + p4Correct,
+        totalDone: p1Done + p2Done + p3Done + p4Done
+      };
+    }
+
+    function updateAllMetrics() {
+      const s = computeScores();
+      const fb = showFeedback();
+
+      // Tab Badges
+      const tab1Val = fb ? s.p1Correct : s.p1Done;
+      const tab2Val = fb ? s.p2Correct : s.p2Done;
+      const tab3Val = fb ? s.p3Correct : s.p3Done;
+      const tab4Val = fb ? s.p4Correct : s.p4Done;
+
+      document.getElementById('tab-badge-1').textContent = `${tab1Val}/12`;
+      document.getElementById('tab-badge-2').textContent = `${tab2Val}/6`;
+      document.getElementById('tab-badge-3').textContent = `${tab3Val}/6`;
+      document.getElementById('tab-badge-4').textContent = `${tab4Val}/12`;
+
+      // Header Current Page Progress
+      const pageTotals = { 1: [s.p1Done, 12], 2: [s.p2Done, 6], 3: [s.p3Done, 6], 4: [s.p4Done, 12] };
+      const [curDone, curMax] = pageTotals[state.page];
+      document.getElementById('headerProgressVal').textContent = `${curDone} / ${curMax}`;
+
+      // Overall Progress Bar
+      const progressPct = Math.round((s.totalDone / 36) * 100);
+      document.getElementById('topProgressBar').style.width = `${progressPct}%`;
+
+      // Displayed Score & Points (hidden during ungraded Exam Mode)
+      const shownScore = fb ? s.totalCorrect : 0;
+      const shownPoints = shownScore * 10;
+      const pct = Math.round((shownScore / 36) * 100);
+
+      document.getElementById('headerPointsVal').textContent = shownPoints;
+      document.getElementById('footerPointsVal').textContent = shownPoints;
+      document.getElementById('footerTotalScore').textContent = `${shownScore} / 36`;
+      document.getElementById('scorePercentVal').textContent = `${pct}%`;
+
+      // SVG Ring Arc (Circumference = 2 * PI * 33 = 207.35)
+      const circ = 207.35;
+      const offset = circ - (pct / 100) * circ;
+      document.getElementById('scoreRingArc').style.strokeDashoffset = offset.toFixed(2);
+
+      // Per-Page Mini Pills
+      document.getElementById('miniScoreP1').textContent = `P1: ${fb ? s.p1Correct : s.p1Done}/12`;
+      document.getElementById('miniScoreP2').textContent = `P2: ${fb ? s.p2Correct : s.p2Done}/6`;
+      document.getElementById('miniScoreP3').textContent = `P3: ${fb ? s.p3Correct : s.p3Done}/6`;
+      document.getElementById('miniScoreP4').textContent = `P4: ${fb ? s.p4Correct : s.p4Done}/12`;
+
+      // Grade Text & Stars
+      let word = 'يبدأ';
+      let badgeText = '✨ ابدأ الحل ليظهر التقدير';
+      let stars = '☆☆☆';
+
+      if (!fb && s.totalDone > 0) {
+        word = 'اختبار';
+        badgeText = `📝 تم حل ${s.totalDone} من 36 — اضغط تصحيح الاختبار`;
+      } else if (s.totalDone > 0 || state.examGraded) {
+        if (pct >= 90) {
+          word = 'ممتاز';
+          badgeText = '🏆 أداء رائع ومتميز!';
+          stars = '★★★';
+        } else if (pct >= 70) {
+          word = 'جيد جداً';
+          badgeText = '🌟 عمل رائع، استمر!';
+          stars = '★★☆';
+        } else if (pct >= 40) {
+          word = 'جيد';
+          badgeText = '💪 بداية جيدة، أكمل التمارين!';
+          stars = '★☆☆';
+        } else {
+          word = 'حاول';
+          badgeText = '🌱 واصل المحاولة والتعلم!';
+          stars = '☆☆☆';
+        }
+      }
+
+      document.getElementById('scoreRingWord').textContent = word;
+      document.getElementById('gradeStatusBadge').textContent = badgeText;
+      document.getElementById('footerStarsVal').textContent = stars;
+    }
+
+    function setCheckMode(mode) {
+      state.mode = mode;
+      state.examGraded = false;
+
+      const btnInst = document.getElementById('btnModeInstant');
+      const btnExam = document.getElementById('btnModeExam');
+      const btnGrade = document.getElementById('btnGradeExam');
+
+      if (mode === 'instant') {
+        btnInst.className = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 bg-white text-teal-700 shadow-sm';
+        btnExam.className = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-800';
+        btnGrade.classList.add('hidden');
+        showToast('تم تفعيل وضع التحقق الفوري ✨');
+      } else {
+        btnExam.className = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm';
+        btnInst.className = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-800';
+        btnGrade.classList.remove('hidden');
+        showToast('وضع الاختبار: حل الأسئلة ثم اضغط (تصحيح الاختبار) 📝');
+      }
+
+      playTone('pop');
+      rerenderCurrentPage();
+      updateAllMetrics();
+    }
+
+    function gradeExamNow() {
+      state.examGraded = true;
+      const s = computeScores();
+      playTone(s.totalCorrect >= 24 ? 'correct' : 'pop');
+      rerenderCurrentPage();
+      updateAllMetrics();
+      showToast(`تم التصحيح! درجتك: ${s.totalCorrect} من 36 🏆`);
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundLabel').textContent = state.soundEnabled ? 'الصوت' : 'صامت';
+      if (state.soundEnabled) playTone('pop');
+    }
+
+    function openResetModal() {
+      const m = document.getElementById('resetModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const m = document.getElementById('resetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function confirmResetAll() {
+      state.p1Answers = {};
+      state.p1SelectedWord = null;
+      state.p2Answers = {};
+      state.p3Matches = {};
+      state.p3SelectedWordId = null;
+      state.p4Answers = {};
+      state.p4SelectedLetter = null;
+      state.examGraded = false;
+      state.elapsedSeconds = 0;
+      updateTimerDisplay();
+
+      closeResetModal();
+      playTone('flip');
+      rerenderCurrentPage();
+      updateAllMetrics();
+      showToast('تمت إعادة ضبط الكتاب بالكامل 🔄');
+    }
+
+    function rerenderCurrentPage() {
+      if (state.page === 1) renderPage1();
+      if (state.page === 2) renderPage2();
+      if (state.page === 3) renderPage3();
+      if (state.page === 4) renderPage4();
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden', 'toast-visible');
+      void el.offsetWidth;
+      el.classList.add('toast-visible');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    function updateTimerDisplay() {
+      const mins = String(Math.floor(state.elapsedSeconds / 60)).padStart(2, '0');
+      const secs = String(state.elapsedSeconds % 60).padStart(2, '0');
+      document.getElementById('headerTimerVal').textContent = `${mins}:${secs}`;
+    }
+
+    function startTimer() {
+      if (state.timerHandle) clearInterval(state.timerHandle);
+      state.timerHandle = setInterval(() => {
+        state.elapsedSeconds++;
+        updateTimerDisplay();
+      }, 1000);
+    }
+
+    /* =====================================================================
+       K.5 MOVING OBJECTIVES RIBBON CONTROLS & VOICE PLAYBACK
+    ===================================================================== */
+    const LESSON_OBJECTIVES = [
+      'By the end of this lesson, students should be able to recognize and understand 12 new words to describe the countryside and geographical features.',
+      'By the end of this lesson, students should be able to remember and say the vocabulary words from page 58.'
+    ];
+
+    let isObjectivesMarqueePaused = false;
+
+    function toggleObjectivesMarquee() {
+      const track = document.getElementById('objectivesMarqueeTrack');
+      const iconEl = document.getElementById('marqueeToggleIcon');
+      const textEl = document.getElementById('marqueeToggleText');
+      if (!track) return;
+
+      isObjectivesMarqueePaused = !isObjectivesMarqueePaused;
+      track.classList.toggle('is-paused', isObjectivesMarqueePaused);
+      if (iconEl) iconEl.textContent = isObjectivesMarqueePaused ? '▶️' : '⏸️';
+      if (textEl) textEl.textContent = isObjectivesMarqueePaused ? 'تشغيل الحركة' : 'إيقاف الحركة';
+      playTone('pop');
+    }
+
+    function toggleObjectivesExpanded() {
+      const panel = document.getElementById('objectivesExpandedCards');
+      const iconEl = document.getElementById('expandObjIcon');
+      const textEl = document.getElementById('expandObjText');
+      if (!panel) return;
+
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        panel.classList.add('grid');
+        if (iconEl) iconEl.textContent = '🔼';
+        if (textEl) textEl.textContent = 'إخفاء البطاقات';
+      } else {
+        panel.classList.add('hidden');
+        panel.classList.remove('grid');
+        if (iconEl) iconEl.textContent = '📋';
+        if (textEl) textEl.textContent = 'عرض البطاقات';
+      }
+      playTone('pop');
+    }
+
+    function speakObjective(index, ev) {
+      if (ev) ev.stopPropagation();
+      const text = LESSON_OBJECTIVES[index];
+      if (!text) return;
+      if (!state.soundEnabled) {
+        toggleSound();
+      }
+      speakText(text);
+      showToast(`🔊 جاري قراءة الهدف ${index + 1} بالصوت الفخم`);
+    }
+
+    /* =====================================================================
+       L. INITIALIZATION & GLOBAL LISTENERS
+    ===================================================================== */
+    function initApp() {
+      renderPage1();
+      renderPage2();
+      renderPage3();
+      renderPage4();
+      updateNavigationUI();
+      updateAllMetrics();
+      startTimer();
+      selectLuxuriousFemaleVoice();
+
+      // Keyboard Shortcuts (Arrow keys for flipping, Escape to close modals)
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          closeZoomModal();
+          closeResetModal();
+          return;
+        }
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea') return;
+
+        // In RTL flipbook: Left arrow flips to Next page, Right arrow goes to Previous page
+        if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          nextPage();
+        } else if (ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          prevPage();
+        }
+      });
+
+      // Mouse Wheel Zoom Inside Lightbox
+      const zoomVp = document.getElementById('zoomViewport');
+      if (zoomVp) {
+        zoomVp.addEventListener('wheel', (ev) => {
+          const modal = document.getElementById('zoomModal');
+          if (modal.classList.contains('hidden')) return;
+          ev.preventDefault();
+          adjustZoom(ev.deltaY < 0 ? 0.15 : -0.15);
+        }, { passive: false });
+      }
+
+      // Responsive Single-Line Re-Fit & Page 3 SVG Line Redraw
+      window.addEventListener('resize', () => {
+        fitSingleLineTexts();
+        if (state.page === 3) drawP3Lines();
+      });
+
+      if (window.ResizeObserver) {
+        const arena = document.getElementById('p3MatchArena');
+        if (arena) {
+          const ro = new ResizeObserver(() => {
+            if (state.page === 3) {
+              fitSingleLineTexts(document.getElementById('page-3'));
+              drawP3Lines();
+            }
+          });
+          ro.observe(arena);
+        }
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          fitSingleLineTexts();
+          if (state.page === 3) drawP3Lines();
+        }).catch(() => {});
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
